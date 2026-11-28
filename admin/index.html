@@ -85,6 +85,21 @@
   .push b{display:block;font-size:14px}.push span{font-size:14px;opacity:.9}
   ol.steps{margin:6px 0 0;padding-left:20px;line-height:1.7}
   .nt a{color:inherit;font-weight:800}
+  .nt select,.nt input[type=number],.nt input[type=datetime-local]{font:600 15px system-ui,sans-serif;padding:8px 10px;border:3px solid #1b1f3b;border-radius:12px;background:var(--paper);color:inherit}
+  .nt input[type=datetime-local]{margin-top:8px;max-width:100%}
+  .nt input[type=number]{width:90px}
+  .ntabs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+  .ntab{font:800 14px system-ui,sans-serif;padding:8px 14px;border-radius:999px;border:3px solid #1b1f3b;background:var(--paper);color:inherit;cursor:pointer}
+  .ntab.sel{background:var(--gold);color:#1b1f3b}
+  .opt{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:3px solid var(--line);border-radius:16px;margin:8px 0;cursor:pointer}
+  .opt:has(input:checked){border-color:#16a34a;background:rgba(34,197,94,.08)}
+  .opt>input{width:20px;height:20px;margin-top:2px;accent-color:#16a34a;flex:none}
+  .opt small{display:block;color:var(--muted);font-weight:600;font-size:13px}
+  .opt .times{margin-top:8px}
+  ul.sum{margin:0 0 12px;padding-left:20px;line-height:1.8}
+  ul.hist{list-style:none;margin:0;padding:0}
+  ul.hist li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;border:2px solid var(--line);margin-bottom:8px}
+  ul.hist li>div{min-width:0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -150,34 +165,70 @@
       </div>
     </div>
     <div class="card nt">
-      <h2>🔔 Play reminders</h2>
-      <p class="mail">Each phone shows one of your phrases at the times below (the phone's own time zone), but skips it if the player opened the game recently. Players get the new settings the next time they open the game. On Android 13 and newer, players choose whether to allow notifications.</p>
-      <label class="sw"><input type="checkbox" id="n_on"> Reminders on</label>
-      <div class="cfg">
-        <div><label for="n_title">Notification title</label><small>Shown in bold above the phrase</small><input type="text" id="n_title" maxlength="60"></div>
-        <div><label for="n_skip">Skip if played in the last</label><small>Hours. 0 = always send</small><input type="number" id="n_skip" step="1" min="0" max="72"></div>
+      <h2>🔔 Notifications</h2>
+      <p class="mail" id="n_status"></p>
+      <div class="ntabs" role="tablist">
+        <button class="ntab sel" data-t="msg" role="tab">✍️ 1. Message</button>
+        <button class="ntab" data-t="when" role="tab">⏰ 2. When</button>
+        <button class="ntab" data-t="who" role="tab">👥 3. Who</button>
+        <button class="ntab" data-t="send" role="tab">✅ 4. Review</button>
       </div>
-      <div style="margin-bottom:12px"><label style="font-weight:800">Reminder times</label><small class="mail" style="display:block;margin:2px 0 6px">Up to 3 a day. Leave a box empty to use fewer.</small>
-        <div class="times"><input type="time" id="n_t0" aria-label="Reminder time 1"><input type="time" id="n_t1" aria-label="Reminder time 2"><input type="time" id="n_t2" aria-label="Reminder time 3"></div>
-      </div>
-      <label for="n_ph" style="font-weight:800">Phrases (one per line, a random one is picked each time)</label>
-      <small class="mail" style="display:block;margin:2px 0 6px">Write <code>{best}</code> for the player's best boxes and <code>{next}</code> for best + 1. Up to 50 phrases, 200 letters each.</small>
-      <textarea id="n_ph"></textarea>
-      <div style="margin-top:12px"><b>Preview:</b> <button class="btn small" id="n_shuffle">🔀 Another phrase</button></div>
-      <div class="push"><div class="ic">📦</div><div><b id="n_pvT">Rope Tower</b><span id="n_pvB"></span></div></div>
-      <div class="tools">
-        <button class="btn go" id="n_save">💾 Save for all players</button>
-        <button class="btn small" id="n_reset">Reset to default phrases</button>
-        <span class="msg hide" id="n_msg"></span>
-      </div>
-      <h2 style="margin-top:18px">📣 Send a message now</h2>
-      <p class="mail">For news like "New update is out!", use Firebase's free Messaging page. It reaches every phone with version 3.4 or newer.</p>
-      <ol class="steps">
-        <li>Open <a href="https://console.firebase.google.com/project/ropetower-fc4cc/messaging" target="_blank" rel="noopener"><b>Firebase › Messaging ↗</b></a> and click <b>Create your first campaign</b> (or <b>New campaign</b>) › <b>Firebase Notification messages</b>.</li>
-        <li>Type the <b>title</b> and <b>text</b>, then click <b>Next</b>.</li>
-        <li>Target: <b>User segment</b> › app <b>com.quantum.ropetower</b> (everyone), or <b>Topic</b> › <code>all</code>.</li>
-        <li>Scheduling: <b>Now</b> (or pick a time). Click <b>Review</b> › <b>Publish</b>.</li>
-      </ol>
+
+      <section class="npane" data-p="msg">
+        <div class="cfg" style="grid-template-columns:1fr">
+          <div><label for="n_title">Title</label><small>Shown in bold above the message</small><input type="text" id="n_title" maxlength="60"></div>
+        </div>
+        <b>What should it say?</b>
+        <label class="opt"><input type="radio" name="n_say" value="rand" checked><span><b>🎲 A random phrase from my list</b><small>Each phone picks one. Daily reminders always use this.</small></span></label>
+        <label class="opt"><input type="radio" name="n_say" value="custom"><span><b>✏️ A specific message</b><small>For news, like "Version 3.5 is out!" (only for Now or Later)</small></span></label>
+        <textarea id="n_custom" class="hide" maxlength="300" style="min-height:80px" placeholder="Type your message…"></textarea>
+        <label for="n_ph" style="font-weight:800;display:block;margin-top:12px">My phrases (one per line)</label>
+        <small class="mail" style="display:block;margin:2px 0 6px"><code>{best}</code> = the player's best boxes, <code>{next}</code> = best + 1. Up to 50 phrases. <a href="#" id="n_reset">Reset to defaults</a></small>
+        <textarea id="n_ph"></textarea>
+        <div class="tools" style="margin-top:12px"><button class="btn go" data-next="when">Next: When →</button></div>
+      </section>
+
+      <section class="npane hide" data-p="when">
+        <label class="opt"><input type="radio" name="n_when" value="daily" checked><span><b>🔁 Every day (automatic reminders)</b><small>At these times on each player's phone. Up to 3 a day.</small>
+          <span class="times"><input type="time" id="n_t0" aria-label="Time 1"><input type="time" id="n_t1" aria-label="Time 2"><input type="time" id="n_t2" aria-label="Time 3"></span></span></label>
+        <label class="opt"><input type="radio" name="n_when" value="now"><span><b>⚡ Now, once</b><small>Phones check every 30 minutes, so most players get it within half an hour.</small></span></label>
+        <label class="opt"><input type="radio" name="n_when" value="later"><span><b>📅 Later, once</b><small>Your time (India). Phones get it within 30 minutes after this time.</small>
+          <input type="datetime-local" id="n_at"></span></label>
+        <div class="tools"><button class="btn small" data-next="msg">← Back</button><button class="btn go" data-next="who">Next: Who →</button></div>
+      </section>
+
+      <section class="npane hide" data-p="who">
+        <label class="opt"><input type="radio" name="n_who" value="all" checked><span><b>🌍 All players</b><small>Everyone with notifications allowed, even if they are playing right now.</small></span></label>
+        <label class="opt"><input type="radio" name="n_who" value="off"><span><b>😴 Players not in the game right now</b><small>Skips anyone who is playing at that moment.</small></span></label>
+        <label class="opt"><input type="radio" name="n_who" value="idle"><span><b>⏳ Players who haven't played for at least…</b><small>Bring back players who stopped playing.</small>
+          <span class="times"><input type="number" id="n_idleN" min="1" value="1" aria-label="How long"><select id="n_idleU" aria-label="Unit"><option value="1">hours</option><option value="24" selected>days</option></select></span></span></label>
+        <p class="msg" id="n_count"></p>
+        <div class="tools"><button class="btn small" data-next="when">← Back</button><button class="btn go" data-next="send">Next: Review →</button></div>
+      </section>
+
+      <section class="npane hide" data-p="send">
+        <ul class="sum" id="n_sum"></ul>
+        <b>Preview:</b> <button class="btn small" id="n_shuffle">🔀 Another phrase</button>
+        <div class="push"><div class="ic">📦</div><div><b id="n_pvT">Rope Tower</b><span id="n_pvB"></span></div></div>
+        <div class="tools">
+          <button class="btn small" data-next="who">← Back</button>
+          <button class="btn go" id="n_go">Send</button>
+          <button class="btn small warn hide" id="n_off">Turn daily reminders off</button>
+        </div>
+      </section>
+      <p class="msg hide" id="n_msg"></p>
+
+      <h2 style="margin-top:18px">📋 Sent and scheduled</h2>
+      <ul class="hist" id="n_hist"></ul>
+      <p class="mail">Messages reach phones with version 3.5 or newer. Phones that are switched off or asleep may get them later, up to 24 hours after the send time; after that a message expires. Players must allow notifications.</p>
+      <details><summary class="mail" style="cursor:pointer">Need it instantly? Use Firebase Messaging</summary>
+        <ol class="steps">
+          <li>Open <a href="https://console.firebase.google.com/project/ropetower-fc4cc/messaging" target="_blank" rel="noopener"><b>Firebase › Messaging ↗</b></a> › <b>New campaign</b> › <b>Notifications</b>.</li>
+          <li>Type the <b>title</b> and <b>text</b>, then click <b>Next</b>.</li>
+          <li>Target: <b>User segment</b> › app <b>com.quantum.ropetower</b>, or <b>Topic</b> › <code>all</code>.</li>
+          <li>Scheduling: <b>Now</b>. Click <b>Review</b> › <b>Publish</b>. This always goes to all players.</li>
+        </ol>
+      </details>
     </div>
     <div class="card">
       <h2>🔗 Other dashboards</h2>
@@ -256,8 +307,8 @@ $('cfgSave').onclick = async () => {
 };
 cfgFill(CFG_DEF);
 
-// ---- Play reminders (config/notify, same limits as the game and firestore.rules) ----
-const N_DEF = { on: true, title: 'Rope Tower', times: ['19:00'], skip: 12, phrases: [
+// ---- Notifications: daily reminders (config/notify) and one-off messages (config/push) ----
+const N_DEF = { on: true, title: 'Rope Tower', times: ['19:00'], skip: 12, aud: 'idle', phrases: [
   'Your tower misses you! 🏗️ Come stack a few boxes.',
   'Can you beat {best} boxes today? 📦',
   'The crane is swinging... are you ready? 🎯',
@@ -266,36 +317,110 @@ const N_DEF = { on: true, title: 'Rope Tower', times: ['19:00'], skip: 12, phras
   'Your record is {best}. Today feels like a {next} kind of day 🚀',
   'Players around the world are climbing the leaderboard 🌍 Join them!',
   'Steady hands, tall tower. Take a 2 minute break and play 🧘'] };
-let nSaveFn = null, nPv = 0;
+let nSaveFn = null, pushSaveFn = null, nDaily = { ...N_DEF, on: false, saved: false }, pushMsgs = [], nPv = 0;
+const radio = n => document.querySelector(`input[name="${n}"]:checked`).value;
+const setRadio = (n, v) => { const r = document.querySelector(`input[name="${n}"][value="${v}"]`); if (r) r.checked = true; };
+const fmtDate = d => d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const toDate = t => t?.toDate ? t.toDate() : new Date(t);
+const hrsTxt = h => h % 24 === 0 ? (h / 24) + (h === 24 ? ' day' : ' days') : h + (h === 1 ? ' hour' : ' hours');
+function nTab(t) {
+  document.querySelectorAll('.ntab').forEach(b => b.classList.toggle('sel', b.dataset.t === t));
+  document.querySelectorAll('.npane').forEach(p => p.classList.toggle('hide', p.dataset.p !== t));
+  nUpdate();
+}
 function nRead() {
-  const times = [...new Set(['n_t0', 'n_t1', 'n_t2'].map(id => $(id).value).filter(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)))].sort();
   const phrases = $('n_ph').value.split('\n').map(t => t.trim()).filter(Boolean).map(t => t.slice(0, 200)).slice(0, 50);
-  const skip = Math.round(+$('n_skip').value);
-  return { on: $('n_on').checked, title: ($('n_title').value.trim() || 'Rope Tower').slice(0, 60), times, phrases,
-    skip: isFinite(skip) ? Math.min(72, Math.max(0, skip)) : 12 };
+  const times = [...new Set(['n_t0', 'n_t1', 'n_t2'].map(id => $(id).value).filter(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)))].sort();
+  const idleH = Math.max(1, Math.round(+$('n_idleN').value || 1)) * +$('n_idleU').value;
+  return { title: ($('n_title').value.trim() || 'Rope Tower').slice(0, 60), say: radio('n_say'), custom: $('n_custom').value.trim().slice(0, 300),
+    phrases, when: radio('n_when'), times, at: $('n_at').value ? new Date($('n_at').value) : null, who: radio('n_who'), idleH: Math.min(720, idleH) };
 }
-function nFill(n) {
-  $('n_on').checked = n.on !== false; $('n_title').value = n.title || 'Rope Tower'; $('n_skip').value = n.skip ?? 12;
-  const t = Array.isArray(n.times) ? n.times : []; ['n_t0', 'n_t1', 'n_t2'].forEach((id, i) => $(id).value = t[i] || '');
-  $('n_ph').value = (Array.isArray(n.phrases) && n.phrases.length ? n.phrases : N_DEF.phrases).join('\n'); nPreview();
-}
-function nPreview() {
-  const n = nRead(), list = n.phrases.length ? n.phrases : N_DEF.phrases;
-  $('n_pvT').textContent = n.title; $('n_pvB').textContent = list[nPv % list.length].replaceAll('{best}', '42').replaceAll('{next}', '43');
-}
-function nMsg(t, err) { const m = $('n_msg'); m.textContent = t; m.classList.toggle('err', !!err); show('n_msg'); }
-document.querySelectorAll('.nt input, .nt textarea').forEach(i => i.addEventListener('input', nPreview));
-$('n_shuffle').onclick = () => { nPv++; nPreview(); };
-$('n_reset').onclick = () => { $('n_ph').value = N_DEF.phrases.join('\n'); nPreview(); nMsg('Default phrases filled in. Press Save to apply them.'); };
-$('n_save').onclick = async () => {
+function whoTxt(n) { return n.who === 'all' ? 'All players' : n.who === 'off' ? 'Players not in the game right now' : `Players who haven't played for ${hrsTxt(n.idleH)}`; }
+function nUpdate() {
   const n = nRead();
-  if (n.on && !n.times.length) { nMsg('Pick at least one reminder time, or switch reminders off.', true); return; }
-  if (!n.phrases.length) { nMsg('Write at least one phrase.', true); return; }
-  if (!nSaveFn) return;
-  try { await nSaveFn(n); nMsg(n.on ? 'Saved. Phones get it the next time the game is opened.' : 'Saved: reminders are switched off for everyone.'); }
-  catch (err) { nMsg('Could not save: ' + err.message + ' (publish the new firestore.rules first).', true); }
+  $('n_custom').classList.toggle('hide', n.say !== 'custom');
+  // A specific message cannot repeat every day: daily reminders always use the phrase list.
+  if (n.when === 'daily' && n.say === 'custom') $('n_custom').insertAdjacentElement('afterend', Object.assign($('n_dailyNote') || document.createElement('small'), { id: 'n_dailyNote', className: 'mail', textContent: 'Note: "Every day" always uses a random phrase. Your specific message is used for Now or Later.' }));
+  else $('n_dailyNote')?.remove();
+  // How many signed-in players match right now (guests are not in the list).
+  const now = Date.now(), lastOf = p => Math.max(p.last?.getTime?.() || 0, p.seen?.getTime?.() || 0);
+  const m = n.who === 'all' ? players.length : n.who === 'off' ? players.filter(p => !isOn(p)).length : players.filter(p => now - lastOf(p) >= n.idleH * 3600e3).length;
+  $('n_count').textContent = `Right now ${m} of your ${players.length} signed-in players match. Guests who allowed notifications get it too (they are not counted here).`;
+  const list = n.phrases.length ? n.phrases : N_DEF.phrases;
+  $('n_pvT').textContent = n.title;
+  $('n_pvB').textContent = (n.say === 'custom' && n.when !== 'daily' && n.custom ? n.custom : list[nPv % list.length]).replaceAll('{best}', '42').replaceAll('{next}', '43');
+  const whenTxt = n.when === 'daily' ? (n.times.length ? 'Every day at ' + n.times.join(', ') : 'Every day (pick a time in step 2)') : n.when === 'now' ? 'Now (within about 30 minutes)' : (n.at ? fmtDate(n.at) + ' (within 30 minutes after)' : 'Later (pick a date and time in step 2)');
+  const what = n.when !== 'daily' && n.say === 'custom' ? `"${esc(n.custom || '…')}"` : `A random phrase from your ${list.length} phrases`;
+  $('n_sum').innerHTML = `<li><b>Message:</b> ${what}</li><li><b>When:</b> ${esc(whenTxt)}</li><li><b>Who:</b> ${esc(whoTxt(n))} <span class="mail">(${m} signed-in players match now)</span></li>`;
+  $('n_go').textContent = n.when === 'daily' ? '💾 Save daily reminders' : n.when === 'now' ? '🚀 Send now' : '📅 Schedule';
+  show('n_off', n.when === 'daily' && nDaily.on);
+}
+function nStatus() {
+  const d = nDaily;
+  $('n_status').innerHTML = d.on ? `<span class="dot"></span><b>Daily reminders are on</b> at ${esc((d.times || []).join(', '))} for ${esc(whoTxt({ who: d.aud || (d.skip ? 'idle' : 'all'), idleH: d.skip }))}.`
+    : '<b>Daily reminders are off.</b> Pick "Every day" in step 2 to turn them on.';
+}
+function nFill(d) {
+  nDaily = { ...N_DEF, ...d };
+  $('n_title').value = nDaily.title || 'Rope Tower';
+  $('n_ph').value = (nDaily.phrases?.length ? nDaily.phrases : N_DEF.phrases).join('\n');
+  ['n_t0', 'n_t1', 'n_t2'].forEach((id, i) => $(id).value = (nDaily.times || [])[i] || '');
+  const aud = nDaily.aud || (nDaily.skip ? 'idle' : 'all'); setRadio('n_who', aud);
+  if (aud === 'idle') { const h = nDaily.skip || 24; $('n_idleU').value = h % 24 === 0 ? '24' : '1'; $('n_idleN').value = h % 24 === 0 ? h / 24 : h; }
+  nStatus(); nUpdate();
+}
+function histRender() {
+  const now = Date.now();
+  const list = [...pushMsgs].sort((a, b) => toDate(b.at) - toDate(a.at));
+  $('n_hist').innerHTML = list.length ? list.map(m => {
+    const at = toDate(m.at), st = now < at ? ['📅 Scheduled', 'for ' + fmtDate(at)] : now < +at + 864e5 ? ['📤 Sending', 'since ' + fmtDate(at) + ', phones get it on their next check'] : ['✅ Done', 'sent ' + fmtDate(at)];
+    return `<li><div><b>${st[0]}</b> <span class="mail">${esc(st[1])}</span><div>${m.body ? '"' + esc(m.body) + '"' : '🎲 Random phrase'} <span class="mail">· ${esc(m.title)} · ${esc(whoTxt({ who: m.aud, idleH: m.hrs }))}</span></div></div>
+      <button class="btn small${now < at ? ' warn' : ''}" data-rm="${esc(m.id)}">${now < at ? 'Cancel' : now < +at + 864e5 ? 'Stop' : 'Remove'}</button></li>`;
+  }).join('') : '<li class="mail">Nothing sent yet.</li>';
+}
+function nMsg(t, err) { const m = $('n_msg'); m.textContent = t; m.classList.toggle('err', !!err); show('n_msg'); m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+document.querySelectorAll('.ntab').forEach(b => b.onclick = () => nTab(b.dataset.t));
+document.querySelectorAll('[data-next]').forEach(b => b.onclick = () => nTab(b.dataset.next));
+document.querySelectorAll('.nt input, .nt textarea, .nt select').forEach(i => { i.addEventListener('input', nUpdate); i.addEventListener('change', nUpdate); });
+$('n_reset').onclick = e => { e.preventDefault(); $('n_ph').value = N_DEF.phrases.join('\n'); nUpdate(); };
+$('n_shuffle').onclick = () => { nPv++; nUpdate(); };
+$('n_go').onclick = async () => {
+  const n = nRead();
+  if (!n.phrases.length) { nTab('msg'); nMsg('Write at least one phrase.', true); return; }
+  try {
+    if (n.when === 'daily') {
+      if (!n.times.length) { nTab('when'); nMsg('Pick at least one time for the daily reminders.', true); return; }
+      const d = { on: true, title: n.title, times: n.times, phrases: n.phrases, aud: n.who, skip: n.who === 'idle' ? n.idleH : 0 };
+      await nSaveFn(d); nFill(d);
+      nMsg('Saved. Each phone gets the new daily settings the next time the game is opened.');
+      return;
+    }
+    if (n.say === 'custom' && !n.custom) { nTab('msg'); nMsg('Type your message, or pick "A random phrase".', true); return; }
+    let at = new Date();
+    if (n.when === 'later') {
+      if (!n.at || isNaN(n.at)) { nTab('when'); nMsg('Pick the date and time to send.', true); return; }
+      if (n.at < Date.now() - 60e3) { nTab('when'); nMsg('That time has already passed. Pick a time in the future, or choose "Now".', true); return; }
+      at = n.at;
+    }
+    const m = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: n.title, body: n.say === 'custom' ? n.custom : '',
+      pool: n.say === 'custom' ? [] : n.phrases, at, aud: n.who, hrs: n.who === 'idle' ? n.idleH : 0 };
+    // Keep the list small: drop messages that finished more than 7 days ago, and keep at most 20.
+    const keep = pushMsgs.filter(x => Date.now() - toDate(x.at) < 8 * 864e5).sort((a, b) => toDate(b.at) - toDate(a.at)).slice(0, 19);
+    await pushSaveFn([m, ...keep]); pushMsgs = [m, ...keep]; histRender();
+    nMsg(n.when === 'now' ? 'Sent! Phones get it on their next check, usually within 30 minutes.' : 'Scheduled for ' + fmtDate(at) + '.');
+  } catch (err) { nMsg('Could not save: ' + err.message + ' (publish the new firestore.rules first).', true); }
 };
-nFill(N_DEF);
+$('n_off').onclick = async () => {
+  if (!confirm('Turn daily reminders off for all players?')) return;
+  try { const d = { ...nDaily, on: false }; delete d.saved; delete d.updated; await nSaveFn(d); nFill(d); nMsg('Daily reminders are off. Phones stop them the next time the game is opened.'); }
+  catch (err) { nMsg('Could not save: ' + err.message, true); }
+};
+$('n_hist').addEventListener('click', async e => {
+  const id = e.target.dataset?.rm; if (!id) return;
+  try { const rest = pushMsgs.filter(m => m.id !== id); await pushSaveFn(rest); pushMsgs = rest; histRender(); }
+  catch (err) { nMsg('Could not update: ' + err.message, true); }
+});
+queueMicrotask(() => { nFill({ ...N_DEF, on: false }); histRender(); });
 
 const countryLabel = c => c ? `${flag(c)} ${regionName(c)}` : '—';
 
@@ -363,6 +488,7 @@ function render() {
   $('count').textContent = `Showing ${list.length} of ${n} players. Only players who signed in with Google appear here; guests save on their phone only. "Online now" updates every minute.`;
   document.querySelectorAll('th[data-k]').forEach(th => { th.classList.toggle('sorted', th.dataset.k === sortK); th.classList.toggle('asc', th.dataset.k === sortK && asc); });
   fixPhotos();
+  nUpdate();   // refresh the notification audience counts
 }
 
 $('q').addEventListener('input', render);
@@ -395,7 +521,7 @@ if (new URLSearchParams(location.search).has('demo')) {
   players = names.map(([nm, av, b], i) => parse('u' + i, { data: JSON.stringify({ prof:{name:nm,av}, unl:{space:b>=20,glass:b>=15,forest:b>=30,neon:b>=50,pixel:b>=70}, ach:Object.fromEntries([...'abcdefgh'].slice(0, (b/8|0)+1).map(k=>[k,1])) }),
     best: b, dia: (b / 10 | 0) + i % 3, country: ['IN','IN','IN','US','IN','GB','AE','IN'][i], email: nm.toLowerCase() + '@gmail.com', ts: Date.now() - i * 2.3 * 864e5, seen: i < 2 ? { toDate: () => new Date() } : null }));
   $('who').innerHTML = '<span class="pill">Demo data</span>';
-  deleteFn = async () => {}; cfgSaveFn = async () => {}; nSaveFn = async () => {}; show('app'); render();
+  deleteFn = async () => {}; cfgSaveFn = async () => {}; nSaveFn = async () => {}; pushSaveFn = async () => {}; queueMicrotask(() => nFill(N_DEF)); show('app'); render();
 } else if (FIREBASE_CONFIG.apiKey.startsWith('PASTE')) {
   show('setup');
 } else {
@@ -413,13 +539,15 @@ if (new URLSearchParams(location.search).has('demo')) {
   const auth = A.getAuth(app), db = F.getFirestore(app);
   cfgSaveFn = c => F.setDoc(F.doc(db, 'config', 'game'), { ...c, updated: F.serverTimestamp() });
   nSaveFn = n => F.setDoc(F.doc(db, 'config', 'notify'), { ...n, updated: F.serverTimestamp() });
+  pushSaveFn = msgs => F.setDoc(F.doc(db, 'config', 'push'), { msgs: msgs.map(m => ({ ...m, at: F.Timestamp.fromDate(toDate(m.at)) })), updated: F.serverTimestamp() });
   deleteFn = async id => { await F.deleteDoc(F.doc(db, 'users', id)); await F.deleteDoc(F.doc(db, 'scores', id)).catch(() => {}); };
   async function load() {
     try {
       const snap = await F.getDocs(F.collection(db, 'users'));
       players = snap.docs.map(d => parse(d.id, d.data())); show('note', false); render();
       F.getDoc(F.doc(db, 'config', 'game')).then(d => { if (d.exists()) cfgFill({ ...CFG_DEF, ...d.data() }); }).catch(() => {});
-      F.getDoc(F.doc(db, 'config', 'notify')).then(d => { if (d.exists()) nFill({ ...N_DEF, ...d.data() }); }).catch(() => {});
+      F.getDoc(F.doc(db, 'config', 'notify')).then(d => { if (d.exists()) nFill({ ...N_DEF, ...d.data() }); else nUpdate(); }).catch(() => {});
+      F.getDoc(F.doc(db, 'config', 'push')).then(d => { pushMsgs = d.exists() ? (d.data().msgs || []) : []; histRender(); }).catch(() => {});
     } catch (err) { note('Could not read players: ' + err.message + ' (check that the new firestore.rules are published).', true); }
   }
   $('signin').onclick = () => A.signInWithPopup(auth, new A.GoogleAuthProvider()).catch(err => { $('loginErr').textContent = err.message; show('loginErr'); });
