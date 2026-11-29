@@ -242,6 +242,16 @@
         </ol>
       </details>
     </div>
+    <div class="card danger">
+      <h2>⚠️ Reset all players</h2>
+      <p class="mail">Starts everyone from zero: best scores, the leaderboard, diamonds, unlocked themes and box styles, trophies and daily streaks. Names, avatars and Google sign-in stay. Each phone clears its own copy the next time the game is opened (version 3.9 or newer). <b>This cannot be undone.</b></p>
+      <label for="rs_txt" style="font-weight:800">Type <code>RESET</code> to confirm</label>
+      <div class="tools" style="margin-top:6px">
+        <input id="rs_txt" type="text" autocomplete="off" style="font:700 15px system-ui,sans-serif;padding:8px 10px;border:3px solid #1b1f3b;border-radius:12px;background:var(--paper);color:inherit;width:140px">
+        <button class="btn warn" id="rs_go" disabled>Reset all players</button>
+        <span class="msg hide" id="rs_msg"></span>
+      </div>
+    </div>
     <div class="card">
       <h2>🔗 Other dashboards</h2>
       <div class="links">
@@ -271,7 +281,7 @@ const RECAPTCHA_SITE_KEY = "6Lc5gTMuAAAAAGKA69KR0Km7vYZc0BzAZj8jhQUs";
 const $ = id => document.getElementById(id);
 const show = (id, on=true) => $(id).classList.toggle('hide', !on);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let players = [], sortK = 'best', asc = false, deleteFn = null;
+let players = [], sortK = 'best', asc = false, deleteFn = null, resetAllFn = null;
 // Tapping a tile at the top filters/sorts the player table to show that data.
 let view = '';
 const VIEWS = {
@@ -399,6 +409,13 @@ function histRender() {
       <button class="btn small${now < at ? ' warn' : ''}" data-rm="${esc(m.id)}">${now < at ? 'Cancel' : now < +at + 864e5 ? 'Stop' : 'Remove'}</button></li>`;
   }).join('') : '<li class="mail">Nothing sent yet.</li>';
 }
+$('rs_txt').addEventListener('input', () => { $('rs_go').disabled = $('rs_txt').value.trim() !== 'RESET'; });
+$('rs_go').onclick = async () => {
+  if ($('rs_txt').value.trim() !== 'RESET' || !confirm('Reset ALL players to zero? This cannot be undone.')) return;
+  const m = $('rs_msg'); m.classList.remove('err'); m.textContent = 'Resetting…'; show('rs_msg'); $('rs_go').disabled = true;
+  try { const n = await resetAllFn(); m.textContent = `Done. ${n} cloud saves deleted; every phone starts from zero the next time the game is opened.`; $('rs_txt').value = ''; }
+  catch (err) { m.classList.add('err'); m.textContent = 'Could not reset: ' + err.message + ' (publish the new firestore.rules first).'; $('rs_go').disabled = false; }
+};
 function nMsg(t, err) { const m = $('n_msg'); m.textContent = t; m.classList.toggle('err', !!err); show('n_msg'); m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 document.querySelectorAll('.ntab').forEach(b => b.onclick = () => nTab(b.dataset.t));
 document.querySelectorAll('[data-next]').forEach(b => b.onclick = () => nTab(b.dataset.next));
@@ -543,7 +560,7 @@ if (new URLSearchParams(location.search).has('demo')) {
   players = names.map(([nm, av, b], i) => parse('u' + i, { data: JSON.stringify({ prof:{name:nm,av}, unl:{space:b>=20,glass:b>=15,forest:b>=30,neon:b>=50,pixel:b>=70}, ach:Object.fromEntries([...'abcdefgh'].slice(0, (b/8|0)+1).map(k=>[k,1])) }),
     best: b, dia: (b / 10 | 0) + i % 3, device: ['OnePlus CPH2487 · Android 15','Redmi M2004J19PI · Android 12','Samsung SM-A155F · Android 14','Vivo V2207 · Android 13'][i % 4], country: ['IN','IN','IN','US','IN','GB','AE','IN'][i], email: nm.toLowerCase() + '@gmail.com', ts: Date.now() - i * 2.3 * 864e5, seen: i < 2 ? { toDate: () => new Date() } : null }));
   $('who').innerHTML = '<span class="pill">Demo data</span>';
-  deleteFn = async () => {}; cfgSaveFn = async () => {}; nSaveFn = async () => {}; pushSaveFn = async () => {}; queueMicrotask(() => nFill(N_DEF)); show('app'); render();
+  deleteFn = async () => {}; resetAllFn = async () => 0; cfgSaveFn = async () => {}; nSaveFn = async () => {}; pushSaveFn = async () => {}; queueMicrotask(() => nFill(N_DEF)); show('app'); render();
 } else if (FIREBASE_CONFIG.apiKey.startsWith('PASTE')) {
   show('setup');
 } else {
@@ -563,6 +580,19 @@ if (new URLSearchParams(location.search).has('demo')) {
   nSaveFn = n => F.setDoc(F.doc(db, 'config', 'notify'), { ...n, updated: F.serverTimestamp() });
   pushSaveFn = msgs => F.setDoc(F.doc(db, 'config', 'push'), { msgs: msgs.map(m => ({ ...m, at: F.Timestamp.fromDate(toDate(m.at)) })), updated: F.serverTimestamp() });
   deleteFn = async id => { await F.deleteDoc(F.doc(db, 'users', id)); await F.deleteDoc(F.doc(db, 'scores', id)).catch(() => {}); };
+  // Reset everyone: 1) a new reset id tells every phone to clear its progress, 2) all cloud saves and leaderboard cards are deleted.
+  resetAllFn = async () => {
+    await F.setDoc(F.doc(db, 'config', 'reset'), { id: Date.now().toString(36), at: F.serverTimestamp() });
+    let n = 0;
+    for (const col of ['scores', 'users']) {
+      const snap = await F.getDocs(F.collection(db, col));
+      for (let i = 0; i < snap.docs.length; i += 400) {
+        const b = F.writeBatch(db); snap.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit();
+      }
+      if (col === 'users') n = snap.size;
+    }
+    return n;
+  };
   // Players: a live list. Firestore sends only the players that changed (for example a heartbeat), so it is instant and cheap.
   let unsub = null;
   function listen() {
