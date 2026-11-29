@@ -302,8 +302,19 @@ const VIEWS = {
   active: { label: 'Active in the last 7 days', sort: 'lastSeen', keep: p => p.last && p.last >= Date.now() - 7 * 864e5 },
   top:    { label: 'Highest towers first',   sort: 'best' },
   avg:    { label: 'Best boxes, high to low', sort: 'best' },
-  dia:    { label: 'Most diamonds first',    sort: 'dia' }
+  dia:    { label: 'Most diamonds first',    sort: 'dia' },
+  sus:    { label: '⚠️ Numbers to check',      sort: 'best', keep: p => susWhy(p).length > 0 }
 };
+// Numbers that a real player would not normally have. A flag is only a hint: open the player and decide.
+function susWhy(p) {
+  const r = [], has = k => p.achList.includes(k);
+  if (p.best >= 50 && !has('h_b50')) r.push('best is ' + p.best + ' but no "Builder" trophy (50 boxes)');
+  if (p.best >= 100 && !has('h_b100')) r.push('best is ' + p.best + ' but no "Sky High" trophy (100 boxes)');
+  if (p.best >= 200 && !has('h_b200')) r.push('best is ' + p.best + ' but no "Night Rider" trophy (200 boxes)');
+  if (p.best > 1500) r.push('very high best (' + p.best + ' boxes)');
+  if (p.dia > 500) r.push('very many diamonds (' + p.dia + ')');
+  return r;
+}
 const regionName = (() => { try { const dn = new Intl.DisplayNames(['en'], {type:'region'}); return c => { try { return dn.of(c); } catch (e) { return c; } }; } catch (e) { return c => c; } })();
 const flag = c => /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map(ch => 0x1F1A5 + ch.charCodeAt(0))) : '';
 // ---- Game speed settings (same limits and formula as the game and firestore.rules) ----
@@ -485,6 +496,7 @@ function openDet(id) {
     ['Best', p.best + ' boxes (Level ' + p.level + ')'], ['Diamonds', p.dia + ' 💎'],
     ['Unlocked', p.unlList.length ? p.unlList.map(k => UNLOCK[k] || k).join(', ') : 'Nothing yet'],
     ['Trophies', p.achList.length ? p.ach + '/11: ' + p.achList.map(k => TROPHY[k] || k).join(', ') : '0/11'],
+    ['⚠️ Check', susWhy(p).length ? susWhy(p).join('; ') + '. If it looks like cheating, delete this player.' : 'Looks normal'],
     ['Last seen', fullDate(p.lastSeen)], ['Last save', fullDate(p.last)], ['Player ID', p.id]];
   $('detL').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   fixPhotos(); $('det').showModal();
@@ -538,7 +550,8 @@ function render() {
     ['Active · 7 days', active, n ? Math.round(active / n * 100) + '% of players' : '—', 'active'],
     ['Highest tower', top + ' 📦', 'boxes stacked', 'top'],
     ['Average best', Math.round(avg) + ' 📦', 'boxes per player', 'avg'],
-    ['Diamonds held', dia, 'across all players', 'dia']
+    ['Diamonds held', dia, 'across all players', 'dia'],
+    ['⚠️ To check', players.filter(p => susWhy(p).length).length, 'numbers look unusual', 'sus']
   ].map(([k, v, s, id]) => `<button class="tile${view === id ? ' sel' : ''}" data-view="${id}" title="Show these players"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></button>`).join('');
   document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
 
@@ -553,7 +566,7 @@ function render() {
     .sort((a, b) => { const x = a[sortK] ?? '', y = b[sortK] ?? ''; const r = x > y ? 1 : x < y ? -1 : 0; return asc ? r : -r; })
     .sort((a, b) => isOn(b) - isOn(a));   // online players always at the top
   $('rows').innerHTML = list.map(p => `<tr>
-    <td><button class="pname" data-det="${esc(p.id)}" title="Show all details">${isOn(p) ? '<span class="dot" title="Online now"></span>' : ''}${avHtml(p)} ${esc(p.name)}</button></td>
+    <td><button class="pname" data-det="${esc(p.id)}" title="Show all details">${isOn(p) ? '<span class="dot" title="Online now"></span>' : ''}${avHtml(p)} ${esc(p.name)}${susWhy(p).length ? ' <span title="Numbers to check">⚠️</span>' : ''}</button></td>
     <td class="mail">${esc(p.email || p.gname || '—')}</td>
     <td>${esc(countryLabel(p.country))}</td>
     <td class="mail">${esc(p.device || '—')}</td>
