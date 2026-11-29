@@ -100,6 +100,18 @@
   ul.hist{list-style:none;margin:0;padding:0}
   ul.hist li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;border:2px solid var(--line);margin-bottom:8px}
   ul.hist li>div{min-width:0;overflow-wrap:anywhere}
+  button.pname{all:unset;cursor:pointer;font-weight:800;display:inline-flex;align-items:center;gap:6px}
+  button.pname:hover{text-decoration:underline}
+  button.pname:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:6px}
+  #det{border:3px solid #1b1f3b;border-radius:20px;padding:18px;max-width:520px;width:calc(100% - 32px);background:var(--card,#fff);color:inherit}
+  #det::backdrop{background:rgba(14,11,32,.55)}
+  #det .dhead{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+  #det .dhead>div{flex:1;min-width:0}
+  #det .dhead h2{margin:0;font-size:20px}
+  #det .dhead img.ph{width:52px;height:52px}
+  #det dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}
+  #det dt{font-weight:800;color:var(--muted)}
+  #det dd{margin:0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -139,7 +151,7 @@
             <th data-k="name">Player</th><th data-k="email">Google account</th><th data-k="country">Country</th><th data-k="device">Phone</th>
             <th class="r" data-k="best">Best boxes</th><th class="r" data-k="level">Level</th>
             <th class="r" data-k="dia">💎</th><th class="r" data-k="unl">Unlocks</th>
-            <th class="r" data-k="ach">Trophies</th><th data-k="last">Last played</th><th></th>
+            <th class="r" data-k="ach">Trophies</th><th data-k="lastSeen">Last seen</th><th></th>
           </tr></thead>
           <tbody id="rows"></tbody>
         </table></div>
@@ -281,13 +293,13 @@ const RECAPTCHA_SITE_KEY = "6Lc5gTMuAAAAAGKA69KR0Km7vYZc0BzAZj8jhQUs";
 const $ = id => document.getElementById(id);
 const show = (id, on=true) => $(id).classList.toggle('hide', !on);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let players = [], sortK = 'best', asc = false, deleteFn = null, resetAllFn = null;
+let players = [], sortK = 'lastSeen', asc = false, deleteFn = null, resetAllFn = null;
 // Tapping a tile at the top filters/sorts the player table to show that data.
 let view = '';
 const VIEWS = {
-  all:    { label: 'All players',            sort: 'best' },
-  online: { label: '🟢 Online now',           sort: 'best', keep: p => isOn(p) },
-  active: { label: 'Active in the last 7 days', sort: 'last', keep: p => p.last && p.last >= Date.now() - 7 * 864e5 },
+  all:    { label: 'All players',            sort: 'lastSeen' },
+  online: { label: '🟢 Online now',           sort: 'lastSeen', keep: p => isOn(p) },
+  active: { label: 'Active in the last 7 days', sort: 'lastSeen', keep: p => p.last && p.last >= Date.now() - 7 * 864e5 },
   top:    { label: 'Highest towers first',   sort: 'best' },
   avg:    { label: 'Best boxes, high to low', sort: 'best' },
   dia:    { label: 'Most diamonds first',    sort: 'dia' }
@@ -460,6 +472,26 @@ $('n_hist').addEventListener('click', async e => {
 });
 queueMicrotask(() => { nFill({ ...N_DEF, on: false }); histRender(); });
 
+// ---- Player details (tap a name) ----
+const TROPHY = { h_b50: '🏗️ Builder', h_b100: '🚀 Sky High', h_b200: '🌙 Night Rider', h_b300: '👑 Tower King', h_b500: '🏆 Legend',
+  h_c15: '✨ Sharp Eye', h_c30: '🔥 Perfectionist', h_pure: '🧘 Pure Skill', h_rec: '🎉 Record Smasher', h_pow: '🐢 Power Player', h_daily30: '🎁 Loyal Player' };
+const UNLOCK = { space: 'Space theme', forest: 'Forest theme', glass: 'Glass boxes', neon: 'Neon boxes', pixel: 'Pixel boxes' };
+function openDet(id) {
+  const p = players.find(x => x.id === id); if (!p) return;
+  $('detAv').innerHTML = avHtml(p); $('detT').textContent = p.name;
+  $('detS').innerHTML = isOn(p) ? '<span class="on">Online now</span>' : 'Last seen ' + esc(ago(p.lastSeen));
+  const rows = [
+    ['Google name', p.gname || '—'], ['Google account', p.email || '—'], ['Country', countryLabel(p.country)], ['Phone', p.device || '—'],
+    ['Best', p.best + ' boxes (Level ' + p.level + ')'], ['Diamonds', p.dia + ' 💎'],
+    ['Unlocked', p.unlList.length ? p.unlList.map(k => UNLOCK[k] || k).join(', ') : 'Nothing yet'],
+    ['Trophies', p.achList.length ? p.ach + '/11: ' + p.achList.map(k => TROPHY[k] || k).join(', ') : '0/11'],
+    ['Last seen', fullDate(p.lastSeen)], ['Last save', fullDate(p.last)], ['Player ID', p.id]];
+  $('detL').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+  fixPhotos(); $('det').showModal();
+}
+$('detX').onclick = () => $('det').close();
+$('det').addEventListener('click', e => { if (e.target === $('det')) $('det').close(); });
+
 const countryLabel = c => c ? `${flag(c)} ${regionName(c)}` : '—';
 
 // Google profile photo when the player has one (falls back to their emoji if it cannot load).
@@ -467,7 +499,8 @@ const avHtml = p => p.photo ? `<img class="ph" src="${esc(p.photo)}" alt="" refe
 function fixPhotos() { document.querySelectorAll('img.ph').forEach(i => { i.onerror = () => i.replaceWith(document.createTextNode(i.dataset.av)); }); }
 // Online = the game is open: it reports every minute, and reports "away" the moment the player leaves it.
 const isOn = p => !!p.seen && !p.away && Date.now() - p.seen.getTime() < 150000;
-function parse(id, d) {
+function parse(id, d) { return withSeen(parse0(id, d)); }
+function parse0(id, d) {
   let s = {}; try { s = JSON.parse(d.data || '{}'); } catch (e) {}
   const best = (d.best ?? s.best ?? 0) | 0;
   const last = d.updated?.toDate ? d.updated.toDate() : (d.ts || s.ts ? new Date(d.ts || s.ts) : null);
@@ -475,9 +508,14 @@ function parse(id, d) {
     id, name: s.prof?.name || 'Player', av: s.prof?.av === 'G' ? '🙂' : (s.prof?.av || '🦊'), email: d.email || '', gname: d.gname || '', photo: /^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//.test(d.photo || '') ? d.photo : '',
     best, level: Math.floor(best / 25) + 1, country: (d.country || s.country || '').toUpperCase(), dia: (d.dia ?? s.dia ?? 0) | 0,
     seen: d.seen?.toDate ? d.seen.toDate() : null, away: d.away === true, device: typeof d.device === 'string' ? d.device.slice(0, 80) : '',
-    unl: Object.values(s.unl || {}).filter(Boolean).length, ach: Object.keys(s.ach || {}).filter(k => k.startsWith('h_')).length, last
+    unl: Object.values(s.unl || {}).filter(Boolean).length, ach: Object.keys(s.ach || {}).filter(k => k.startsWith('h_')).length, last,
+    unlList: Object.keys(s.unl || {}).filter(k => s.unl[k]), achList: Object.keys(s.ach || {}).filter(k => k.startsWith('h_')),
+    lastSeen: null
   };
 }
+// Last seen = the latest of: game heartbeat (open), leaving the game, or the last save.
+function withSeen(p) { const t = Math.max(p.seen?.getTime() || 0, p.last?.getTime?.() || 0); p.lastSeen = t ? new Date(t) : null; return p; }
+const fullDate = dt => dt ? dt.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
 const ago = dt => {
   if (!dt) return '—';
   const m = (Date.now() - dt) / 60000;
@@ -515,13 +553,13 @@ function render() {
     .sort((a, b) => { const x = a[sortK] ?? '', y = b[sortK] ?? ''; const r = x > y ? 1 : x < y ? -1 : 0; return asc ? r : -r; })
     .sort((a, b) => isOn(b) - isOn(a));   // online players always at the top
   $('rows').innerHTML = list.map(p => `<tr>
-    <td><b>${isOn(p) ? '<span class="dot" title="Online now"></span>' : ''}${avHtml(p)} ${esc(p.name)}</b></td>
+    <td><button class="pname" data-det="${esc(p.id)}" title="Show all details">${isOn(p) ? '<span class="dot" title="Online now"></span>' : ''}${avHtml(p)} ${esc(p.name)}</button></td>
     <td class="mail">${esc(p.email || p.gname || '—')}</td>
     <td>${esc(countryLabel(p.country))}</td>
     <td class="mail">${esc(p.device || '—')}</td>
     <td class="r num">${p.best} 📦</td><td class="r"><span class="pill">Lv ${p.level}</span></td>
     <td class="r num">${p.dia}</td><td class="r num">${p.unl}/5</td><td class="r num">${p.ach}/11</td>
-    <td>${isOn(p) ? '<span class="on">Online now</span>' : ago(p.last)}</td>
+    <td title="${esc(fullDate(p.lastSeen))}">${isOn(p) ? '<span class="on">Online now</span>' : ago(p.lastSeen)}</td>
     <td><button class="btn small warn" data-del="${esc(p.id)}" title="Delete this player's cloud save">Delete</button></td></tr>`).join('')
     || '<tr><td colspan="11">No matching players.</td></tr>';
   $('count').textContent = `Showing ${list.length} of ${n} players. Only players who signed in with Google appear here; guests save on their phone only. "Online now" updates live.`;
@@ -539,6 +577,7 @@ document.querySelectorAll('th[data-k]').forEach(th => th.addEventListener('click
   const k = th.dataset.k; if (sortK === k) asc = !asc; else { sortK = k; asc = k === 'name' || k === 'email'; } render();
 }));
 $('rows').addEventListener('click', async e => {
+  const d = e.target.closest?.('[data-det]'); if (d) { openDet(d.dataset.det); return; }
   const id = e.target.dataset?.del; if (!id || !deleteFn) return;
   const p = players.find(x => x.id === id);
   if (prompt(`Delete the cloud save of "${p?.name}" (${p?.email || 'no email'})?\nThis cannot be undone. Type DELETE to confirm.`) !== 'DELETE') return;
@@ -546,9 +585,9 @@ $('rows').addEventListener('click', async e => {
   catch (err) { note('Could not delete: ' + err.message, true); }
 });
 $('csv').addEventListener('click', () => {
-  const head = ['Player','Google account','Country','Phone','Best (boxes)','Level','Diamonds','Unlocks','Trophies','Last played'];
+  const head = ['Player','Google account','Country','Phone','Best (boxes)','Level','Diamonds','Unlocks','Trophies','Last seen','Last save'];
   const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const lines = [head, ...players.map(p => [p.name, p.email, p.country ? regionName(p.country) : '', p.device, p.best, p.level, p.dia, p.unl, p.ach, p.last ? p.last.toISOString() : ''])].map(r => r.map(cell).join(','));
+  const lines = [head, ...players.map(p => [p.name, p.email, p.country ? regionName(p.country) : '', p.device, p.best, p.level, p.dia, p.unl, p.ach, p.lastSeen ? p.lastSeen.toISOString() : '', p.last ? p.last.toISOString() : ''])].map(r => r.map(cell).join(','));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], {type:'text/csv'}));
   a.download = 'rope-tower-players.csv'; a.click();
 });
@@ -621,5 +660,10 @@ if (new URLSearchParams(location.search).has('demo')) {
   });
 }
 </script>
+<dialog id="det" aria-labelledby="detT">
+  <div class="dhead"><span id="detAv"></span><div><h2 id="detT"></h2><div class="mail" id="detS"></div></div>
+    <button class="btn small" id="detX" aria-label="Close">✕</button></div>
+  <dl id="detL"></dl>
+</dialog>
 </body>
 </html>
