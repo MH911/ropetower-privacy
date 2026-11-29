@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Rope Tower Admin</title>
+<style>
+  :root{
+    --ink:#1b1f3b; --cream:#fff6dc; --paper:#fffdf6; --muted:#6b5f8a; --line:#e9dcb4;
+    --pink:#d6418f; --green:#22c55e; --red:#e5484d; --gold:#f5b301; --blue:#2f9bff;
+    --bg1:#5b2a9e; --bg2:#d6418f; --bg3:#ffa94d;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --cream:#25233a; --paper:#1d1b2e; --ink:#0d0c18; --muted:#b9b0d6; --line:#3a3656; --bg1:#1c1037; --bg2:#4a1a40; --bg3:#5a3418; }
+    body{color:#f2eefc}
+    .card,.tile,button.tile,table{color:#f2eefc}
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg3)}
+  body{margin:0;min-height:100vh;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);
+       background:linear-gradient(180deg,var(--bg1),var(--bg2) 55%,var(--bg3)) fixed;padding:20px 16px 40px}
+  .wrap{max-width:1200px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+  h1{margin:0;color:#fff;font:900 28px/1.1 "Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;text-shadow:0 3px 0 #1b1f3b}
+  h1 small{display:block;font:600 13px system-ui,sans-serif;text-shadow:none;opacity:.85}
+  .who{color:#fff;font-size:13px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .btn{font:800 14px system-ui,sans-serif;border:3px solid #1b1f3b;border-radius:12px;padding:8px 14px;cursor:pointer;box-shadow:0 3px 0 #1b1f3b;background:#fff;color:#1b1f3b}
+  .btn:active{transform:translateY(2px);box-shadow:0 1px 0 #1b1f3b}
+  .btn.go{background:#3ddc84}.btn.warn{background:#ff6b6b}.btn.small{padding:4px 10px;font-size:12px;border-width:2px}
+  .card{background:var(--cream);border:3px solid #1b1f3b;border-radius:20px;box-shadow:0 5px 0 #1b1f3b;padding:18px;margin-bottom:18px}
+  .card h2{margin:0 0 12px;font:900 18px "Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:18px}
+  .tile{background:var(--cream);border:3px solid #1b1f3b;border-radius:18px;box-shadow:0 4px 0 #1b1f3b;padding:14px 16px}
+  .tile .k{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .tile .v{font:900 30px/1.15 "Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  .tile .s{font-size:12px;color:var(--muted)}
+  button.tile{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:transform .08s}
+  @media (prefers-color-scheme: dark){ button.tile{color:#f2eefc} }
+  button.tile:hover{transform:translateY(-2px)} button.tile:active{transform:translateY(2px);box-shadow:0 2px 0 #1b1f3b}
+  button.tile.sel{outline:4px solid var(--gold);outline-offset:2px}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--gold);color:#1b1f3b;font-weight:800;font-size:13px;border-radius:999px;padding:4px 6px 4px 12px;margin:0 0 10px}
+  .chip button{border:0;background:#1b1f3b;color:#fff;border-radius:50%;width:22px;height:22px;cursor:pointer;font-weight:900}
+  .grid2{display:grid;grid-template-columns:270px 1fr;gap:18px}
+  .grid2>*{min-width:0}
+  @media (max-width:860px){.grid2{grid-template-columns:1fr}}
+  ol.top{list-style:none;margin:0;padding:0}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#22c55e;margin-right:6px;vertical-align:middle;box-shadow:0 0 0 2px #fff,0 0 6px #22c55e}
+  .on{color:#16a34a;font-weight:800}
+  img.ph{width:24px;height:24px;border-radius:50%;object-fit:cover;vertical-align:middle;border:2px solid #1b1f3b;background:#fff}
+  ol.top li{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:10px}
+  ol.top li:nth-child(odd){background:rgba(0,0,0,.04)}
+  .rk{width:28px;text-align:center;font-weight:900}.nm{flex:1;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .num{font-variant-numeric:tabular-nums;font-weight:800}
+  .cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:12px}
+  .cfg label{display:block;font-weight:800;font-size:14px}
+  .cfg small{display:block;color:var(--muted);font-weight:600;font-size:12px;margin:2px 0 6px}
+  .cfg input{width:100%;font:700 16px system-ui,sans-serif;padding:8px 10px;border:3px solid #1b1f3b;border-radius:12px;background:var(--paper);color:inherit;box-sizing:border-box}
+  .curve{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+  .curve span{background:var(--paper);border:2px solid var(--line);border-radius:10px;padding:4px 8px;font-size:12px;font-weight:700}
+  .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+  input[type=search]{flex:1;min-width:180px;font:600 15px system-ui,sans-serif;padding:9px 12px;border:3px solid #1b1f3b;border-radius:12px;background:var(--paper);color:inherit}
+  .tbl{overflow-x:auto;border-radius:12px}
+  table{border-collapse:collapse;width:100%;min-width:800px;background:var(--paper)}
+  th,td{padding:9px 6px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);cursor:pointer;user-select:none;position:sticky;top:0;background:var(--paper)}
+  th.sorted::after{content:" ▾"}th.sorted.asc::after{content:" ▴"}
+  td.r,th.r{text-align:right}
+  .mail{color:var(--muted);font-size:13px}
+  .pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:800;background:#ffe9a8;color:#1b1f3b}
+  .msg{padding:14px;border-radius:12px;background:#ffe9a8;color:#1b1f3b;font-weight:600;margin-bottom:14px}
+  .msg.err{background:#ffd0d0}
+  .center{text-align:center;padding:40px 16px}
+  .links{display:flex;flex-wrap:wrap;gap:10px}
+  .links a{color:inherit;font-weight:800}
+  .hide{display:none}
+  .nt textarea,.nt input[type=text],.nt input[type=time]{width:100%;font:600 15px system-ui,sans-serif;padding:9px 10px;border:3px solid #1b1f3b;border-radius:12px;background:var(--paper);color:inherit;box-sizing:border-box}
+  .nt textarea{min-height:190px;line-height:1.5;resize:vertical}
+  .nt .times{display:flex;flex-wrap:wrap;gap:8px}
+  .nt .times input{width:auto;min-width:120px}
+  .sw{display:inline-flex;align-items:center;gap:10px;font-weight:800;cursor:pointer;margin-bottom:12px}
+  .sw input{width:22px;height:22px;accent-color:#16a34a}
+  .push{display:flex;gap:12px;align-items:flex-start;background:#1b1f3b;color:#f6f2ff;border-radius:16px;padding:12px 14px;max-width:420px;margin:6px 0 12px}
+  .push .ic{width:34px;height:34px;border-radius:10px;background:var(--gold);display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}
+  .push b{display:block;font-size:14px}.push span{font-size:14px;opacity:.9}
+  ol.steps{margin:6px 0 0;padding-left:20px;line-height:1.7}
+  .nt a{color:inherit;font-weight:800}
+  .nt select,.nt input[type=number],.nt input[type=datetime-local]{font:600 15px system-ui,sans-serif;padding:8px 10px;border:3px solid #1b1f3b;border-radius:12px;background:var(--paper);color:inherit}
+  .nt input[type=datetime-local]{margin-top:8px;max-width:100%}
+  .nt input[type=number]{width:90px}
+  .ntabs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+  .ntab{font:800 14px system-ui,sans-serif;padding:8px 14px;border-radius:999px;border:3px solid #1b1f3b;background:var(--paper);color:inherit;cursor:pointer}
+  .ntab.sel{background:var(--gold);color:#1b1f3b}
+  .opt{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:3px solid var(--line);border-radius:16px;margin:8px 0;cursor:pointer}
+  .opt:has(input:checked){border-color:#16a34a;background:rgba(34,197,94,.08)}
+  .opt>input{width:20px;height:20px;margin-top:2px;accent-color:#16a34a;flex:none}
+  .opt small{display:block;color:var(--muted);font-weight:600;font-size:13px}
+  .opt .times{margin-top:8px}
+  ul.sum{margin:0 0 12px;padding-left:20px;line-height:1.8}
+  ul.hist{list-style:none;margin:0;padding:0}
+  ul.hist li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;border:2px solid var(--line);margin-bottom:8px}
+  ul.hist li>div{min-width:0;overflow-wrap:anywhere}
+  button.pname{all:unset;cursor:pointer;font-weight:800;display:inline-flex;align-items:center;gap:6px}
+  button.pname:hover{text-decoration:underline}
+  button.pname:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:6px}
+  #det{border:3px solid #1b1f3b;border-radius:20px;padding:18px;max-width:520px;width:calc(100% - 32px);background:var(--card,#fff);color:inherit}
+  #det::backdrop{background:rgba(14,11,32,.55)}
+  #det .dhead{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+  #det .dhead>div{flex:1;min-width:0}
+  #det .dhead h2{margin:0;font-size:20px}
+  #det .dhead img.ph{width:52px;height:52px}
+  #det dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}
+  #det dt{font-weight:800;color:var(--muted)}
+  #det dd{margin:0;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Rope Tower Admin<small>Players and progress, live from Firebase</small></h1>
+    <div class="who" id="who"></div>
+  </header>
+
+  <div id="setup" class="card hide">
+    <h2>Setup needed</h2>
+    <p>Paste your Firebase web config into this file (the <code>FIREBASE_CONFIG</code> block near the bottom), upload it again, and reload. Add <code>?demo=1</code> to the link to preview with sample data.</p>
+  </div>
+
+  <div id="login" class="card center hide">
+    <h2>Admin sign-in</h2>
+    <p>Only the developer account can see player data.</p>
+    <button class="btn go" id="signin">Sign in with Google</button>
+    <p id="loginErr" class="msg err hide"></p>
+  </div>
+
+  <div id="app" class="hide">
+    <div id="note" class="msg hide"></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="grid2">
+      <div class="card"><h2>🏆 Top 10 towers</h2><ol class="top" id="top"></ol></div>
+      <div class="card">
+        <h2>👥 All players</h2>
+        <div id="vchip"></div>
+        <div class="tools">
+          <input type="search" id="q" placeholder="Search name or email…" aria-label="Search players">
+          <button class="btn small" id="refresh">↻ Refresh</button>
+          <button class="btn small" id="csv">⬇ Export CSV</button>
+        </div>
+        <div class="tbl"><table>
+          <thead><tr>
+            <th data-k="name">Player</th><th data-k="email">Google account</th><th data-k="country">Country</th><th data-k="device">Phone</th>
+            <th class="r" data-k="best">Best boxes</th><th class="r" data-k="level">Level</th>
+            <th class="r" data-k="dia">💎</th><th class="r" data-k="unl">Unlocks</th>
+            <th class="r" data-k="ach">Trophies</th><th data-k="lastSeen">Last seen</th><th></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table></div>
+        <p class="mail" id="count"></p>
+      </div>
+    </div>
+    <div class="card">
+      <h2>⚙️ Game speed settings</h2>
+      <p class="mail">Changes reach every player the next time they open the game. "Speed 1" is normal.</p>
+      <div class="cfg">
+        <div><label for="c_base">Starting speed</label><small>Speed for the first boxes. 1 = normal</small><input id="c_base" type="number" step="0.1" min="0.01"></div>
+        <div><label for="c_start">Speed-up starts at box</label><small>Speed stays the same until this box</small><input id="c_start" type="number" step="1" min="1"></div>
+        <div><label for="c_every">Then speed up every</label><small>Number of boxes between each speed-up</small><input id="c_every" type="number" step="1" min="1"></div>
+        <div><label for="c_step">Speed added each time</label><small>For example 0.2 (0 = never speeds up)</small><input id="c_step" type="number" step="0.05" min="0"></div>
+        <div><label for="c_max">Top speed</label><small>The game never gets faster than this</small><input id="c_max" type="number" step="0.1" min="0.01"></div>
+        <div><label for="c_slow">Slow mode speed</label><small>0.5 = half speed while slow mode is on</small><input id="c_slow" type="number" step="0.05" min="0.01"></div>
+      </div>
+      <div><b>Speed by box:</b><div class="curve" id="curve"></div></div>
+      <h3 style="margin:18px 0 4px">🎯 Rope drift</h3>
+      <p class="mail" style="margin-top:0">The top of the rope slides side to side, making it harder to aim. A new level starts every 25 boxes (boxes 0–24 = Level 1, 25–49 = Level 2, …). The screen is 360 wide.</p>
+      <div class="cfg">
+        <div><label for="c_dStart">Drift starts at level</label><small>1 = from the first box. Before this level the rope top stays still</small><input id="c_dStart" type="number" step="1" min="1"></div>
+        <div><label for="c_dEvery">Then gets stronger every</label><small>Number of levels between each increase</small><input id="c_dEvery" type="number" step="1" min="1"></div>
+        <div><label for="c_dWide">Distance added each time</label><small>How much farther it slides, e.g. 30 (0 = no drift)</small><input id="c_dWide" type="number" step="1" min="0"></div>
+        <div><label for="c_dWideMax">Largest distance</label><small>It never slides farther than this to each side (max 140)</small><input id="c_dWideMax" type="number" step="1" min="0"></div>
+        <div><label for="c_dSpd">Drift speed at the start</label><small>0.55 = one full trip every 11 seconds. Higher = faster</small><input id="c_dSpd" type="number" step="0.05" min="0"></div>
+        <div><label for="c_dSpdStep">Speed added each time</label><small>For example 0.1 (0 = speed stays the same)</small><input id="c_dSpdStep" type="number" step="0.05" min="0"></div>
+        <div><label for="c_dSpdMax">Top drift speed</label><small>Drift never gets faster than this</small><input id="c_dSpdMax" type="number" step="0.05" min="0"></div>
+      </div>
+      <div><b>Drift by level:</b><div class="curve" id="dcurve"></div></div>
+      <div class="tools">
+        <button class="btn go" id="cfgSave">💾 Save for all players</button>
+        <button class="btn small" id="cfgReset">Reset to defaults</button>
+        <span class="msg hide" id="cfgMsg"></span>
+      </div>
+    </div>
+    <div class="card nt">
+      <h2>🔔 Notifications</h2>
+      <p class="mail" id="n_status"></p>
+      <div class="ntabs" role="tablist">
+        <button class="ntab sel" data-t="msg" role="tab">✍️ 1. Message</button>
+        <button class="ntab" data-t="when" role="tab">⏰ 2. When</button>
+        <button class="ntab" data-t="who" role="tab">👥 3. Who</button>
+        <button class="ntab" data-t="send" role="tab">✅ 4. Review</button>
+      </div>
+
+      <section class="npane" data-p="msg">
+        <div class="cfg" style="grid-template-columns:1fr">
+          <div><label for="n_title">Title</label><small>Shown in bold above the message</small><input type="text" id="n_title" maxlength="60"></div>
+        </div>
+        <b>What should it say?</b>
+        <label class="opt"><input type="radio" name="n_say" value="rand" checked><span><b>🎲 A random phrase from my list</b><small>Each phone picks one. Daily reminders always use this.</small></span></label>
+        <label class="opt"><input type="radio" name="n_say" value="custom"><span><b>✏️ A specific message</b><small>For news, like "Version 3.5 is out!" (only for Now or Later)</small></span></label>
+        <textarea id="n_custom" class="hide" maxlength="300" style="min-height:80px" placeholder="Type your message…"></textarea>
+        <label for="n_ph" style="font-weight:800;display:block;margin-top:12px">My phrases (one per line)</label>
+        <small class="mail" style="display:block;margin:2px 0 6px"><code>{best}</code> = the player's best boxes, <code>{next}</code> = best + 1. Up to 50 phrases. <a href="#" id="n_reset">Reset to defaults</a></small>
+        <textarea id="n_ph"></textarea>
+        <div class="tools" style="margin-top:12px"><button class="btn go" data-next="when">Next: When →</button></div>
+      </section>
+
+      <section class="npane hide" data-p="when">
+        <label class="opt"><input type="radio" name="n_when" value="daily" checked><span><b>🔁 Every day (automatic reminders)</b><small>At these times on each player's phone. Up to 3 a day.</small>
+          <span class="times"><input type="time" id="n_t0" aria-label="Time 1"><input type="time" id="n_t1" aria-label="Time 2"><input type="time" id="n_t2" aria-label="Time 3"></span></span></label>
+        <label class="opt"><input type="radio" name="n_when" value="now"><span><b>⚡ Now, once</b><small>Phones check every 30 minutes, so most players get it within half an hour.</small></span></label>
+        <label class="opt"><input type="radio" name="n_when" value="later"><span><b>📅 Later, once</b><small>Your time (India). Phones get it within 30 minutes after this time.</small>
+          <input type="datetime-local" id="n_at"></span></label>
+        <div class="tools"><button class="btn small" data-next="msg">← Back</button><button class="btn go" data-next="who">Next: Who →</button></div>
+      </section>
+
+      <section class="npane hide" data-p="who">
+        <label class="opt"><input type="radio" name="n_who" value="all" checked><span><b>🌍 All players</b><small>Everyone with notifications allowed, even if they are playing right now.</small></span></label>
+        <label class="opt"><input type="radio" name="n_who" value="off"><span><b>😴 Players not in the game right now</b><small>Skips anyone who is playing at that moment.</small></span></label>
+        <label class="opt"><input type="radio" name="n_who" value="idle"><span><b>⏳ Players who haven't played for at least…</b><small>Bring back players who stopped playing.</small>
+          <span class="times"><input type="number" id="n_idleN" min="1" value="1" aria-label="How long"><select id="n_idleU" aria-label="Unit"><option value="1">hours</option><option value="24" selected>days</option></select></span></span></label>
+        <p class="msg" id="n_count"></p>
+        <div class="tools"><button class="btn small" data-next="when">← Back</button><button class="btn go" data-next="send">Next: Review →</button></div>
+      </section>
+
+      <section class="npane hide" data-p="send">
+        <ul class="sum" id="n_sum"></ul>
+        <b>Preview:</b> <button class="btn small" id="n_shuffle">🔀 Another phrase</button>
+        <div class="push"><div class="ic">📦</div><div><b id="n_pvT">Rope Tower</b><span id="n_pvB"></span></div></div>
+        <div class="tools">
+          <button class="btn small" data-next="who">← Back</button>
+          <button class="btn go" id="n_go">Send</button>
+          <button class="btn small warn hide" id="n_off">Turn daily reminders off</button>
+        </div>
+      </section>
+      <p class="msg hide" id="n_msg"></p>
+
+      <h2 style="margin-top:18px">📋 Sent and scheduled</h2>
+      <ul class="hist" id="n_hist"></ul>
+      <p class="mail">Messages reach phones with version 3.5 or newer. Phones that are switched off or asleep may get them later, up to 24 hours after the send time; after that a message expires. Players must allow notifications.</p>
+      <details><summary class="mail" style="cursor:pointer">Need it instantly? Use Firebase Messaging</summary>
+        <ol class="steps">
+          <li>Open <a href="https://console.firebase.google.com/project/ropetower-fc4cc/messaging" target="_blank" rel="noopener"><b>Firebase › Messaging ↗</b></a> › <b>New campaign</b> › <b>Notifications</b>.</li>
+          <li>Type the <b>title</b> and <b>text</b>, then click <b>Next</b>.</li>
+          <li>Target: <b>User segment</b> › app <b>com.quantum.ropetower</b>, or <b>Topic</b> › <code>all</code>.</li>
+          <li>Scheduling: <b>Now</b>. Click <b>Review</b> › <b>Publish</b>. This always goes to all players.</li>
+        </ol>
+      </details>
+    </div>
+    <div class="card danger">
+      <h2>⚠️ Reset all players</h2>
+      <p class="mail">Starts everyone from zero: best scores, the leaderboard, diamonds, unlocked themes and box styles, trophies and daily streaks. Names, avatars and Google sign-in stay. Each phone clears its own copy the next time the game is opened (version 3.9 or newer). <b>This cannot be undone.</b></p>
+      <label for="rs_txt" style="font-weight:800">Type <code>RESET</code> to confirm</label>
+      <div class="tools" style="margin-top:6px">
+        <input id="rs_txt" type="text" autocomplete="off" style="font:700 15px system-ui,sans-serif;padding:8px 10px;border:3px solid #1b1f3b;border-radius:12px;background:var(--paper);color:inherit;width:140px">
+        <button class="btn warn" id="rs_go" disabled>Reset all players</button>
+        <span class="msg hide" id="rs_msg"></span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>🔗 Other dashboards</h2>
+      <div class="links">
+        <a href="https://admob.google.com/" target="_blank" rel="noopener">AdMob: ad earnings ↗</a>
+        <a href="https://play.google.com/console" target="_blank" rel="noopener">Play Console: installs, ratings, crashes ↗</a>
+        <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase: sign-ins and database ↗</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+/* ===== PASTE YOUR FIREBASE WEB CONFIG HERE (Firebase > Project settings > Your apps > Web app) ===== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCFI2frpfIkrBY0PV2vVQmnIWRFZHXmD64",
+  authDomain: "ropetower-fc4cc.firebaseapp.com",
+  projectId: "ropetower-fc4cc",
+  storageBucket: "ropetower-fc4cc.firebasestorage.app",
+  messagingSenderId: "385018902681",
+  appId: "1:385018902681:web:15aaa3a7b2578e96bf2008"
+};
+const ADMIN_EMAIL = "meetharia57@gmail.com";
+// App Check for this website (Google Cloud Fraud Defense / reCAPTCHA Enterprise, free tier). Site key below.
+const RECAPTCHA_SITE_KEY = "6Lc5gTMuAAAAAGKA69KR0Km7vYZc0BzAZj8jhQUs";
+/* ================================================================================================= */
+
+const $ = id => document.getElementById(id);
+const show = (id, on=true) => $(id).classList.toggle('hide', !on);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let players = [], sortK = 'lastSeen', asc = false, deleteFn = null, resetAllFn = null;
+// Tapping a tile at the top filters/sorts the player table to show that data.
+let view = '';
+const VIEWS = {
+  all:    { label: 'All players',            sort: 'lastSeen' },
+  online: { label: '🟢 Online now',           sort: 'lastSeen', keep: p => isOn(p) },
+  active: { label: 'Active in the last 7 days', sort: 'lastSeen', keep: p => p.last && p.last >= Date.now() - 7 * 864e5 },
+  top:    { label: 'Highest towers first',   sort: 'best' },
+  avg:    { label: 'Best boxes, high to low', sort: 'best' },
+  dia:    { label: 'Most diamonds first',    sort: 'dia' }
+};
+const regionName = (() => { try { const dn = new Intl.DisplayNames(['en'], {type:'region'}); return c => { try { return dn.of(c); } catch (e) { return c; } }; } catch (e) { return c => c; } })();
+const flag = c => /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map(ch => 0x1F1A5 + ch.charCodeAt(0))) : '';
+// ---- Game speed settings (same limits and formula as the game and firestore.rules) ----
+const CFG_DEF = { base: 1, start: 15, every: 10, step: 0.2, max: 3, slow: 0.5, dStart: 1, dEvery: 1, dWide: 30, dWideMax: 55, dSpd: 0.55, dSpdStep: 0, dSpdMax: 0.55 };
+const CFG_INT = ['start', 'every', 'dStart', 'dEvery'];
+// Only safety limits: speeds must be above 0, box counts at least 1 (whole numbers). Upper limits are very high.
+const CFG_LIM = { base: [0.01, 100], start: [1, 1e6], every: [1, 1e6], step: [0, 100], max: [0.01, 100], slow: [0.01, 100],
+  dStart: [1, 1e6], dEvery: [1, 1e6], dWide: [0, 200], dWideMax: [0, 200], dSpd: [0, 20], dSpdStep: [0, 20], dSpdMax: [0, 20] };
+let cfgSaveFn = null;
+function cfgRead() {
+  const c = {}; let bad = '';
+  for (const k of Object.keys(CFG_DEF)) {
+    let v = parseFloat($('c_' + k).value);
+    if (CFG_INT.includes(k)) v = Math.round(v);
+    const [lo, hi] = CFG_LIM[k];
+    if (!isFinite(v) || v < lo || v > hi) { bad = bad || $('c_' + k).previousElementSibling.previousElementSibling.textContent; v = CFG_DEF[k]; }
+    c[k] = CFG_INT.includes(k) ? v : Math.round(v * 100) / 100;
+  }
+  return { c, bad };
+}
+function cfgFill(c) { for (const k of Object.keys(CFG_DEF)) $('c_' + k).value = c[k] ?? CFG_DEF[k]; cfgCurve(); }
+function cfgSpeed(c, box) { const v = box < c.start ? c.base : c.base + c.step * (Math.floor((box - c.start) / c.every) + 1); return Math.min(v, Math.max(c.max, c.base)); }
+function cfgCurve() {
+  const { c } = cfgRead();
+  const marks = [...new Set([1, c.start - 1, c.start, c.start + c.every, c.start + 2 * c.every, 25, 50, 75, 100, 150, 200].filter(b => b >= 1))].sort((a, b) => a - b);
+  $('curve').innerHTML = marks.map(b => `<span>Box ${b}: ${cfgSpeed(c, b).toFixed(2)}</span>`).join('');
+  // Same formula as the game: steps = 0 before dStart, then 1 more every dEvery levels.
+  const steps = l => l < c.dStart ? 0 : Math.floor((l - c.dStart) / c.dEvery) + 1;
+  const lv = [...new Set([1, 2, 3, 4, c.dStart, c.dStart + c.dEvery, c.dStart + 2 * c.dEvery, 5, 6, 8, 10].filter(l => l >= 1))].sort((a, b) => a - b);
+  $('dcurve').innerHTML = lv.map(l => {
+    const k = steps(l), w = Math.min(c.dWideMax, k * c.dWide, 140), sp = k ? Math.min(c.dSpdMax, c.dSpd + (k - 1) * c.dSpdStep) : 0;
+    return `<span>Level ${l} (from box ${(l - 1) * 25}): ${w && sp ? `±${Math.round(w)}, ${(2 * Math.PI / sp).toFixed(1)}s per trip` : 'still'}</span>`;
+  }).join('');
+}
+function cfgMsg(t, err) { const m = $('cfgMsg'); m.textContent = t; m.classList.toggle('err', !!err); show('cfgMsg'); }
+document.querySelectorAll('.cfg input').forEach(i => i.addEventListener('input', cfgCurve));
+$('cfgReset').onclick = () => { cfgFill(CFG_DEF); cfgMsg('Defaults filled in. Press Save to apply them.'); };
+$('cfgSave').onclick = async () => {
+  const { c, bad } = cfgRead();
+  if (bad) { cfgMsg('Check "' + bad + '": enter a number in range (box and level numbers must be 1 or more).', true); return; }
+  if (!cfgSaveFn) return;
+  try { await cfgSaveFn(c); cfgMsg('Saved. Players get it the next time they open the game.'); }
+  catch (err) { cfgMsg('Could not save: ' + err.message + ' (publish the new firestore.rules first).', true); }
+};
+cfgFill(CFG_DEF);
+
+// ---- Notifications: daily reminders (config/notify) and one-off messages (config/push) ----
+const N_DEF = { on: true, title: 'Rope Tower', times: ['19:00'], skip: 12, aud: 'idle', phrases: [
+  'Your tower misses you! 🏗️ Come stack a few boxes.',
+  'Can you beat {best} boxes today? 📦',
+  'The crane is swinging... are you ready? 🎯',
+  'Just one more box. You know you want to. 😏',
+  'Perfect drops = combo bonus! Try for a 5x combo today 🔥',
+  'Your record is {best}. Today feels like a {next} kind of day 🚀',
+  'Players around the world are climbing the leaderboard 🌍 Join them!',
+  'Steady hands, tall tower. Take a 2 minute break and play 🧘'] };
+let nSaveFn = null, pushSaveFn = null, nDaily = { ...N_DEF, on: false, saved: false }, pushMsgs = [], nPv = 0;
+const radio = n => document.querySelector(`input[name="${n}"]:checked`).value;
+const setRadio = (n, v) => { const r = document.querySelector(`input[name="${n}"][value="${v}"]`); if (r) r.checked = true; };
+const fmtDate = d => d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const toDate = t => t?.toDate ? t.toDate() : new Date(t);
+const hrsTxt = h => h % 24 === 0 ? (h / 24) + (h === 24 ? ' day' : ' days') : h + (h === 1 ? ' hour' : ' hours');
+function nTab(t) {
+  document.querySelectorAll('.ntab').forEach(b => b.classList.toggle('sel', b.dataset.t === t));
+  document.querySelectorAll('.npane').forEach(p => p.classList.toggle('hide', p.dataset.p !== t));
+  nUpdate();
+}
+function nRead() {
+  const phrases = $('n_ph').value.split('\n').map(t => t.trim()).filter(Boolean).map(t => t.slice(0, 200)).slice(0, 50);
+  const times = [...new Set(['n_t0', 'n_t1', 'n_t2'].map(id => $(id).value).filter(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)))].sort();
+  const idleH = Math.max(1, Math.round(+$('n_idleN').value || 1)) * +$('n_idleU').value;
+  return { title: ($('n_title').value.trim() || 'Rope Tower').slice(0, 60), say: radio('n_say'), custom: $('n_custom').value.trim().slice(0, 300),
+    phrases, when: radio('n_when'), times, at: $('n_at').value ? new Date($('n_at').value) : null, who: radio('n_who'), idleH: Math.min(720, idleH) };
+}
+function whoTxt(n) { return n.who === 'all' ? 'All players' : n.who === 'off' ? 'Players not in the game right now' : `Players who haven't played for ${hrsTxt(n.idleH)}`; }
+function nUpdate() {
+  const n = nRead();
+  $('n_custom').classList.toggle('hide', n.say !== 'custom');
+  // A specific message cannot repeat every day: daily reminders always use the phrase list.
+  if (n.when === 'daily' && n.say === 'custom') $('n_custom').insertAdjacentElement('afterend', Object.assign($('n_dailyNote') || document.createElement('small'), { id: 'n_dailyNote', className: 'mail', textContent: 'Note: "Every day" always uses a random phrase. Your specific message is used for Now or Later.' }));
+  else $('n_dailyNote')?.remove();
+  // How many signed-in players match right now (guests are not in the list).
+  const now = Date.now(), lastOf = p => Math.max(p.last?.getTime?.() || 0, p.seen?.getTime?.() || 0);
+  const m = n.who === 'all' ? players.length : n.who === 'off' ? players.filter(p => !isOn(p)).length : players.filter(p => now - lastOf(p) >= n.idleH * 3600e3).length;
+  $('n_count').textContent = `Right now ${m} of your ${players.length} signed-in players match. Guests who allowed notifications get it too (they are not counted here).`;
+  const list = n.phrases.length ? n.phrases : N_DEF.phrases;
+  $('n_pvT').textContent = n.title;
+  $('n_pvB').textContent = (n.say === 'custom' && n.when !== 'daily' && n.custom ? n.custom : list[nPv % list.length]).replaceAll('{best}', '42').replaceAll('{next}', '43');
+  const whenTxt = n.when === 'daily' ? (n.times.length ? 'Every day at ' + n.times.join(', ') : 'Every day (pick a time in step 2)') : n.when === 'now' ? 'Now (within about 30 minutes)' : (n.at ? fmtDate(n.at) + ' (within 30 minutes after)' : 'Later (pick a date and time in step 2)');
+  const what = n.when !== 'daily' && n.say === 'custom' ? `"${esc(n.custom || '…')}"` : `A random phrase from your ${list.length} phrases`;
+  $('n_sum').innerHTML = `<li><b>Message:</b> ${what}</li><li><b>When:</b> ${esc(whenTxt)}</li><li><b>Who:</b> ${esc(whoTxt(n))} <span class="mail">(${m} signed-in players match now)</span></li>`;
+  $('n_go').textContent = n.when === 'daily' ? '💾 Save daily reminders' : n.when === 'now' ? '🚀 Send now' : '📅 Schedule';
+  show('n_off', n.when === 'daily' && nDaily.on);
+}
+function nStatus() {
+  const d = nDaily;
+  $('n_status').innerHTML = d.on ? `<span class="dot"></span><b>Daily reminders are on</b> at ${esc((d.times || []).join(', '))} for ${esc(whoTxt({ who: d.aud || (d.skip ? 'idle' : 'all'), idleH: d.skip }))}.`
+    : '<b>Daily reminders are off.</b> Pick "Every day" in step 2 to turn them on.';
+}
+function nFill(d) {
+  nDaily = { ...N_DEF, ...d };
+  $('n_title').value = nDaily.title || 'Rope Tower';
+  $('n_ph').value = (nDaily.phrases?.length ? nDaily.phrases : N_DEF.phrases).join('\n');
+  ['n_t0', 'n_t1', 'n_t2'].forEach((id, i) => $(id).value = (nDaily.times || [])[i] || '');
+  const aud = nDaily.aud || (nDaily.skip ? 'idle' : 'all'); setRadio('n_who', aud);
+  if (aud === 'idle') { const h = nDaily.skip || 24; $('n_idleU').value = h % 24 === 0 ? '24' : '1'; $('n_idleN').value = h % 24 === 0 ? h / 24 : h; }
+  nStatus(); nUpdate();
+}
+function histRender() {
+  const now = Date.now();
+  const list = [...pushMsgs].sort((a, b) => toDate(b.at) - toDate(a.at));
+  $('n_hist').innerHTML = list.length ? list.map(m => {
+    const at = toDate(m.at), st = now < at ? ['📅 Scheduled', 'for ' + fmtDate(at)] : now < +at + 864e5 ? ['📤 Sending', 'since ' + fmtDate(at) + ', phones get it on their next check'] : ['✅ Done', 'sent ' + fmtDate(at)];
+    return `<li><div><b>${st[0]}</b> <span class="mail">${esc(st[1])}</span><div>${m.body ? '"' + esc(m.body) + '"' : '🎲 Random phrase'} <span class="mail">· ${esc(m.title)} · ${esc(whoTxt({ who: m.aud, idleH: m.hrs }))}</span></div></div>
+      <button class="btn small${now < at ? ' warn' : ''}" data-rm="${esc(m.id)}">${now < at ? 'Cancel' : now < +at + 864e5 ? 'Stop' : 'Remove'}</button></li>`;
+  }).join('') : '<li class="mail">Nothing sent yet.</li>';
+}
+$('rs_txt').addEventListener('input', () => { $('rs_go').disabled = $('rs_txt').value.trim() !== 'RESET'; });
+$('rs_go').onclick = async () => {
+  if ($('rs_txt').value.trim() !== 'RESET' || !confirm('Reset ALL players to zero? This cannot be undone.')) return;
+  const m = $('rs_msg'); m.classList.remove('err'); m.textContent = 'Resetting…'; show('rs_msg'); $('rs_go').disabled = true;
+  try { const n = await resetAllFn(); m.textContent = `Done. ${n} cloud saves deleted; every phone starts from zero the next time the game is opened.`; $('rs_txt').value = ''; }
+  catch (err) { m.classList.add('err'); m.textContent = 'Could not reset: ' + err.message + ' (publish the new firestore.rules first).'; $('rs_go').disabled = false; }
+};
+function nMsg(t, err) { const m = $('n_msg'); m.textContent = t; m.classList.toggle('err', !!err); show('n_msg'); m.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+document.querySelectorAll('.ntab').forEach(b => b.onclick = () => nTab(b.dataset.t));
+document.querySelectorAll('[data-next]').forEach(b => b.onclick = () => nTab(b.dataset.next));
+document.querySelectorAll('.nt input, .nt textarea, .nt select').forEach(i => { i.addEventListener('input', nUpdate); i.addEventListener('change', nUpdate); });
+$('n_reset').onclick = e => { e.preventDefault(); $('n_ph').value = N_DEF.phrases.join('\n'); nUpdate(); };
+$('n_shuffle').onclick = () => { nPv++; nUpdate(); };
+$('n_go').onclick = async () => {
+  const n = nRead();
+  if (!n.phrases.length) { nTab('msg'); nMsg('Write at least one phrase.', true); return; }
+  try {
+    if (n.when === 'daily') {
+      if (!n.times.length) { nTab('when'); nMsg('Pick at least one time for the daily reminders.', true); return; }
+      const d = { on: true, title: n.title, times: n.times, phrases: n.phrases, aud: n.who, skip: n.who === 'idle' ? n.idleH : 0 };
+      await nSaveFn(d); nFill(d);
+      nMsg('Saved. Each phone gets the new daily settings the next time the game is opened.');
+      return;
+    }
+    if (n.say === 'custom' && !n.custom) { nTab('msg'); nMsg('Type your message, or pick "A random phrase".', true); return; }
+    let at = new Date();
+    if (n.when === 'later') {
+      if (!n.at || isNaN(n.at)) { nTab('when'); nMsg('Pick the date and time to send.', true); return; }
+      if (n.at < Date.now() - 60e3) { nTab('when'); nMsg('That time has already passed. Pick a time in the future, or choose "Now".', true); return; }
+      at = n.at;
+    }
+    const m = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: n.title, body: n.say === 'custom' ? n.custom : '',
+      pool: n.say === 'custom' ? [] : n.phrases, at, aud: n.who, hrs: n.who === 'idle' ? n.idleH : 0 };
+    // Keep the list small: drop messages that finished more than 7 days ago, and keep at most 20.
+    const keep = pushMsgs.filter(x => Date.now() - toDate(x.at) < 8 * 864e5).sort((a, b) => toDate(b.at) - toDate(a.at)).slice(0, 19);
+    await pushSaveFn([m, ...keep]); pushMsgs = [m, ...keep]; histRender();
+    nMsg(n.when === 'now' ? 'Sent! Phones get it on their next check, usually within 30 minutes.' : 'Scheduled for ' + fmtDate(at) + '.');
+  } catch (err) { nMsg('Could not save: ' + err.message + ' (publish the new firestore.rules first).', true); }
+};
+$('n_off').onclick = async () => {
+  if (!confirm('Turn daily reminders off for all players?')) return;
+  try { const d = { ...nDaily, on: false }; delete d.saved; delete d.updated; await nSaveFn(d); nFill(d); nMsg('Daily reminders are off. Phones stop them the next time the game is opened.'); }
+  catch (err) { nMsg('Could not save: ' + err.message, true); }
+};
+$('n_hist').addEventListener('click', async e => {
+  const id = e.target.dataset?.rm; if (!id) return;
+  try { const rest = pushMsgs.filter(m => m.id !== id); await pushSaveFn(rest); pushMsgs = rest; histRender(); }
+  catch (err) { nMsg('Could not update: ' + err.message, true); }
+});
+queueMicrotask(() => { nFill({ ...N_DEF, on: false }); histRender(); });
+
+// ---- Player details (tap a name) ----
+const TROPHY = { h_b50: '🏗️ Builder', h_b100: '🚀 Sky High', h_b200: '🌙 Night Rider', h_b300: '👑 Tower King', h_b500: '🏆 Legend',
+  h_c15: '✨ Sharp Eye', h_c30: '🔥 Perfectionist', h_pure: '🧘 Pure Skill', h_rec: '🎉 Record Smasher', h_pow: '🐢 Power Player', h_daily30: '🎁 Loyal Player' };
+const UNLOCK = { space: 'Space theme', forest: 'Forest theme', glass: 'Glass boxes', neon: 'Neon boxes', pixel: 'Pixel boxes' };
+function openDet(id) {
+  const p = players.find(x => x.id === id); if (!p) return;
+  $('detAv').innerHTML = avHtml(p); $('detT').textContent = p.name;
+  $('detS').innerHTML = isOn(p) ? '<span class="on">Online now</span>' : 'Last seen ' + esc(ago(p.lastSeen));
+  const rows = [
+    ['Google name', p.gname || '—'], ['Google account', p.email || '—'], ['Country', countryLabel(p.country)], ['Phone', p.device || '—'],
+    ['Best', p.best + ' boxes (Level ' + p.level + ')'], ['Diamonds', p.dia + ' 💎'],
+    ['Unlocked', p.unlList.length ? p.unlList.map(k => UNLOCK[k] || k).join(', ') : 'Nothing yet'],
+    ['Trophies', p.achList.length ? p.ach + '/11: ' + p.achList.map(k => TROPHY[k] || k).join(', ') : '0/11'],
+    ['Last seen', fullDate(p.lastSeen)], ['Last save', fullDate(p.last)], ['Player ID', p.id]];
+  $('detL').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+  fixPhotos(); $('det').showModal();
+}
+$('detX').onclick = () => $('det').close();
+$('det').addEventListener('click', e => { if (e.target === $('det')) $('det').close(); });
+
+const countryLabel = c => c ? `${flag(c)} ${regionName(c)}` : '—';
+
+// Google profile photo when the player has one (falls back to their emoji if it cannot load).
+const avHtml = p => p.photo ? `<img class="ph" src="${esc(p.photo)}" alt="" referrerpolicy="no-referrer" data-av="${esc(p.av)}">` : esc(p.av);
+function fixPhotos() { document.querySelectorAll('img.ph').forEach(i => { i.onerror = () => i.replaceWith(document.createTextNode(i.dataset.av)); }); }
+// Online = the game is open: it reports every minute, and reports "away" the moment the player leaves it.
+const isOn = p => !!p.seen && !p.away && Date.now() - p.seen.getTime() < 150000;
+function parse(id, d) { return withSeen(parse0(id, d)); }
+function parse0(id, d) {
+  let s = {}; try { s = JSON.parse(d.data || '{}'); } catch (e) {}
+  const best = (d.best ?? s.best ?? 0) | 0;
+  const last = d.updated?.toDate ? d.updated.toDate() : (d.ts || s.ts ? new Date(d.ts || s.ts) : null);
+  return {
+    id, name: s.prof?.name || 'Player', av: s.prof?.av === 'G' ? '🙂' : (s.prof?.av || '🦊'), email: d.email || '', gname: d.gname || '', photo: /^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//.test(d.photo || '') ? d.photo : '',
+    best, level: Math.floor(best / 25) + 1, country: (d.country || s.country || '').toUpperCase(), dia: (d.dia ?? s.dia ?? 0) | 0,
+    seen: d.seen?.toDate ? d.seen.toDate() : null, away: d.away === true, device: typeof d.device === 'string' ? d.device.slice(0, 80) : '',
+    unl: Object.values(s.unl || {}).filter(Boolean).length, ach: Object.keys(s.ach || {}).filter(k => k.startsWith('h_')).length, last,
+    unlList: Object.keys(s.unl || {}).filter(k => s.unl[k]), achList: Object.keys(s.ach || {}).filter(k => k.startsWith('h_')),
+    lastSeen: null
+  };
+}
+// Last seen = the latest of: game heartbeat (open), leaving the game, or the last save.
+function withSeen(p) { const t = Math.max(p.seen?.getTime() || 0, p.last?.getTime?.() || 0); p.lastSeen = t ? new Date(t) : null; return p; }
+const fullDate = dt => dt ? dt.toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
+const ago = dt => {
+  if (!dt) return '—';
+  const m = (Date.now() - dt) / 60000;
+  if (m < 60) return Math.max(1, Math.round(m)) + ' min ago';
+  if (m < 1440) return Math.round(m / 60) + ' h ago';
+  if (m < 43200) return Math.round(m / 1440) + ' days ago';
+  return dt.toLocaleDateString();
+};
+
+function render() {
+  const n = players.length, week = Date.now() - 7 * 864e5;
+  const active = players.filter(p => p.last && p.last >= week).length;
+  const online = players.filter(isOn).length;
+  const top = players.reduce((a, p) => p.best > a ? p.best : a, 0);
+  const avg = n ? players.reduce((a, p) => a + p.best, 0) / n : 0;
+  const dia = players.reduce((a, p) => a + p.dia, 0);
+  $('tiles').innerHTML = [
+    ['Players', n, 'signed in with Google', 'all'],
+    ['🟢 Online now', online, online ? players.filter(isOn).map(p => esc(p.name)).join(', ') : 'nobody right now', 'online'],
+    ['Active · 7 days', active, n ? Math.round(active / n * 100) + '% of players' : '—', 'active'],
+    ['Highest tower', top + ' 📦', 'boxes stacked', 'top'],
+    ['Average best', Math.round(avg) + ' 📦', 'boxes per player', 'avg'],
+    ['Diamonds held', dia, 'across all players', 'dia']
+  ].map(([k, v, s, id]) => `<button class="tile${view === id ? ' sel' : ''}" data-view="${id}" title="Show these players"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></button>`).join('');
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
+
+  const t10 = [...players].sort((a, b) => b.best - a.best).slice(0, 10);
+  $('top').innerHTML = t10.length ? t10.map((p, i) => `<li><span class="rk">${i < 3 ? ['🥇','🥈','🥉'][i] : i + 1}</span><span>${avHtml(p)}</span><span class="nm">${esc(p.name)}</span><span class="num">${p.best} 📦</span></li>`).join('') : '<li>No players yet.</li>';
+
+  const q = $('q').value.trim().toLowerCase();
+  const keep = VIEWS[view]?.keep;
+  $('vchip').innerHTML = view && view !== 'all' ? `<span class="chip">Showing: ${VIEWS[view].label} <button id="vclear" aria-label="Show all players">✕</button></span>` : '';
+  if ($('vclear')) $('vclear').onclick = () => setView('all');
+  const list = players.filter(p => (!keep || keep(p)) && (!q || (p.name + ' ' + p.email + ' ' + p.gname + ' ' + p.device).toLowerCase().includes(q)))
+    .sort((a, b) => { const x = a[sortK] ?? '', y = b[sortK] ?? ''; const r = x > y ? 1 : x < y ? -1 : 0; return asc ? r : -r; })
+    .sort((a, b) => isOn(b) - isOn(a));   // online players always at the top
+  $('rows').innerHTML = list.map(p => `<tr>
+    <td><button class="pname" data-det="${esc(p.id)}" title="Show all details">${isOn(p) ? '<span class="dot" title="Online now"></span>' : ''}${avHtml(p)} ${esc(p.name)}</button></td>
+    <td class="mail">${esc(p.email || p.gname || '—')}</td>
+    <td>${esc(countryLabel(p.country))}</td>
+    <td class="mail">${esc(p.device || '—')}</td>
+    <td class="r num">${p.best} 📦</td><td class="r"><span class="pill">Lv ${p.level}</span></td>
+    <td class="r num">${p.dia}</td><td class="r num">${p.unl}/5</td><td class="r num">${p.ach}/11</td>
+    <td title="${esc(fullDate(p.lastSeen))}">${isOn(p) ? '<span class="on">Online now</span>' : ago(p.lastSeen)}</td>
+    <td><button class="btn small warn" data-del="${esc(p.id)}" title="Delete this player's cloud save">Delete</button></td></tr>`).join('')
+    || '<tr><td colspan="11">No matching players.</td></tr>';
+  $('count').textContent = `Showing ${list.length} of ${n} players. Only players who signed in with Google appear here; guests save on their phone only. "Online now" updates live.`;
+  document.querySelectorAll('th[data-k]').forEach(th => { th.classList.toggle('sorted', th.dataset.k === sortK); th.classList.toggle('asc', th.dataset.k === sortK && asc); });
+  fixPhotos();
+  nUpdate();   // refresh the notification audience counts
+}
+
+$('q').addEventListener('input', render);
+function setView(v) {
+  view = v === 'all' ? '' : v; sortK = VIEWS[v].sort; asc = false; render();
+  $('rows').closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+document.querySelectorAll('th[data-k]').forEach(th => th.addEventListener('click', () => {
+  const k = th.dataset.k; if (sortK === k) asc = !asc; else { sortK = k; asc = k === 'name' || k === 'email'; } render();
+}));
+$('rows').addEventListener('click', async e => {
+  const d = e.target.closest?.('[data-det]'); if (d) { openDet(d.dataset.det); return; }
+  const id = e.target.dataset?.del; if (!id || !deleteFn) return;
+  const p = players.find(x => x.id === id);
+  if (prompt(`Delete the cloud save of "${p?.name}" (${p?.email || 'no email'})?\nThis cannot be undone. Type DELETE to confirm.`) !== 'DELETE') return;
+  try { await deleteFn(id); players = players.filter(x => x.id !== id); render(); note('Deleted. To also remove their sign-in, open Firebase › Authentication and delete the user there.'); }
+  catch (err) { note('Could not delete: ' + err.message, true); }
+});
+$('csv').addEventListener('click', () => {
+  const head = ['Player','Google account','Country','Phone','Best (boxes)','Level','Diamonds','Unlocks','Trophies','Last seen','Last save'];
+  const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const lines = [head, ...players.map(p => [p.name, p.email, p.country ? regionName(p.country) : '', p.device, p.best, p.level, p.dia, p.unl, p.ach, p.lastSeen ? p.lastSeen.toISOString() : '', p.last ? p.last.toISOString() : ''])].map(r => r.map(cell).join(','));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], {type:'text/csv'}));
+  a.download = 'rope-tower-players.csv'; a.click();
+});
+function note(t, err) { const n = $('note'); n.textContent = t; n.classList.toggle('err', !!err); show('note'); }
+
+/* ---- demo mode: ?demo=1 shows sample data ---- */
+if (new URLSearchParams(location.search).has('demo')) {
+  const names = [['Rahul','🚀',63],['Priya','🦄',41],['Amit','🐼',37],['Player1','🦊',24],['Sneha','🐸',19],['Karan','🤖',52],['Neha','🦊',8],['Vikram','🚀',30]];
+  players = names.map(([nm, av, b], i) => parse('u' + i, { data: JSON.stringify({ prof:{name:nm,av}, unl:{space:b>=20,glass:b>=15,forest:b>=30,neon:b>=50,pixel:b>=70}, ach:Object.fromEntries([...'abcdefgh'].slice(0, (b/8|0)+1).map(k=>[k,1])) }),
+    best: b, dia: (b / 10 | 0) + i % 3, device: ['OnePlus CPH2487 · Android 15','Redmi M2004J19PI · Android 12','Samsung SM-A155F · Android 14','Vivo V2207 · Android 13'][i % 4], country: ['IN','IN','IN','US','IN','GB','AE','IN'][i], email: nm.toLowerCase() + '@gmail.com', ts: Date.now() - i * 2.3 * 864e5, seen: i < 2 ? { toDate: () => new Date() } : null }));
+  $('who').innerHTML = '<span class="pill">Demo data</span>';
+  deleteFn = async () => {}; resetAllFn = async () => 0; cfgSaveFn = async () => {}; nSaveFn = async () => {}; pushSaveFn = async () => {}; queueMicrotask(() => nFill(N_DEF)); show('app'); render();
+} else if (FIREBASE_CONFIG.apiKey.startsWith('PASTE')) {
+  show('setup');
+} else {
+  const V = '10.12.2';
+  const [{ initializeApp }, A, F] = await Promise.all([
+    import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),
+    import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`),
+    import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`)
+  ]);
+  const app = initializeApp(FIREBASE_CONFIG);
+  if (!RECAPTCHA_SITE_KEY.startsWith('PASTE')) {
+    const AC = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app-check.js`);
+    AC.initializeAppCheck(app, { provider: new AC.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+  }
+  const auth = A.getAuth(app), db = F.getFirestore(app);
+  cfgSaveFn = c => F.setDoc(F.doc(db, 'config', 'game'), { ...c, updated: F.serverTimestamp() });
+  nSaveFn = n => F.setDoc(F.doc(db, 'config', 'notify'), { ...n, updated: F.serverTimestamp() });
+  pushSaveFn = msgs => F.setDoc(F.doc(db, 'config', 'push'), { msgs: msgs.map(m => ({ ...m, at: F.Timestamp.fromDate(toDate(m.at)) })), updated: F.serverTimestamp() });
+  deleteFn = async id => { await F.deleteDoc(F.doc(db, 'users', id)); await F.deleteDoc(F.doc(db, 'scores', id)).catch(() => {}); };
+  // Reset everyone: 1) a new reset id tells every phone to clear its progress, 2) all cloud saves and leaderboard cards are deleted.
+  resetAllFn = async () => {
+    await F.setDoc(F.doc(db, 'config', 'reset'), { id: Date.now().toString(36), at: F.serverTimestamp() });
+    let n = 0;
+    for (const col of ['scores', 'users']) {
+      const snap = await F.getDocs(F.collection(db, col));
+      for (let i = 0; i < snap.docs.length; i += 400) {
+        const b = F.writeBatch(db); snap.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit();
+      }
+      if (col === 'users') n = snap.size;
+    }
+    return n;
+  };
+  // Players: a live list. Firestore sends only the players that changed (for example a heartbeat), so it is instant and cheap.
+  let unsub = null;
+  function listen() {
+    if (unsub) unsub();
+    unsub = F.onSnapshot(F.collection(db, 'users'),
+      snap => { players = snap.docs.map(d => parse(d.id, d.data())); show('note', false); render(); },
+      err => note('Could not read players: ' + err.message + ' (check that the new firestore.rules are published).', true));
+  }
+  // Settings are loaded once (and with Refresh), never in the background, so nothing you are typing gets replaced.
+  function loadSettings() {
+    F.getDoc(F.doc(db, 'config', 'game')).then(d => { if (d.exists()) cfgFill({ ...CFG_DEF, ...d.data() }); }).catch(() => {});
+    F.getDoc(F.doc(db, 'config', 'notify')).then(d => { if (d.exists()) nFill({ ...N_DEF, ...d.data() }); else nUpdate(); }).catch(() => {});
+    F.getDoc(F.doc(db, 'config', 'push')).then(d => { pushMsgs = d.exists() ? (d.data().msgs || []) : []; histRender(); }).catch(() => {});
+  }
+  function load() { listen(); loadSettings(); }
+  $('signin').onclick = () => A.signInWithPopup(auth, new A.GoogleAuthProvider()).catch(err => { $('loginErr').textContent = err.message; show('loginErr'); });
+  $('refresh').onclick = load;
+  // Players who stop sending heartbeats (phone off, no internet) drop off "Online now" without any new data: recheck every 20 s.
+  setInterval(() => { if (!document.hidden && players.length && !document.activeElement?.closest?.('#rows')) render(); }, 20000);
+  A.onAuthStateChanged(auth, async u => {
+    if (!u) { if (unsub) { unsub(); unsub = null; } show('app', false); show('login'); $('who').innerHTML = ''; return; }
+    $('who').innerHTML = `<span>${esc(u.email)}</span> <button class="btn small" id="out">Sign out</button>`;
+    $('out').onclick = () => A.signOut(auth);
+    if ((u.email || '').toLowerCase() !== ADMIN_EMAIL) { show('app', false); show('login'); $('loginErr').textContent = 'This account is not the admin.'; show('loginErr'); return; }
+    show('login', false); show('app'); load();
+  });
+}
+</script>
+<dialog id="det" aria-labelledby="detT">
+  <div class="dhead"><span id="detAv"></span><div><h2 id="detT"></h2><div class="mail" id="detS"></div></div>
+    <button class="btn small" id="detX" aria-label="Close">✕</button></div>
+  <dl id="detL"></dl>
+</dialog>
+</body>
+</html>
