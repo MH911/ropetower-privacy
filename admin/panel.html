@@ -369,7 +369,7 @@ function render() {
     <td title="${esc(fullDate(p.lastSeen))}">${isOn(p) ? '<span class="on">Online now</span>' : ago(p.lastSeen)}</td>
     <td><button class="btn small warn" data-del="${esc(p.id)}" title="Delete this player's cloud save">Delete</button></td></tr>`).join('')
     || '<tr><td colspan="11">No matching players.</td></tr>';
-  $('count').textContent = `Showing ${list.length} of ${n} players. Only players who signed in with Google appear here; guests save on their phone only. "Online now" updates live.`;
+  $('count').textContent = `Showing ${list.length} of ${n} players. Only players who signed in with Google appear here; guests save on their phone only. 🟢 Live: updated ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}.`;
   document.querySelectorAll('th[data-k]').forEach(th => { th.classList.toggle('sorted', th.dataset.k === sortK); th.classList.toggle('asc', th.dataset.k === sortK && asc); });
   fixPhotos();
 }
@@ -452,7 +452,9 @@ if (new URLSearchParams(location.search).has('demo')) {
   $('signin').onclick = () => A.signInWithPopup(auth, new A.GoogleAuthProvider()).catch(err => { $('loginErr').textContent = err.message; show('loginErr'); });
   $('refresh').onclick = load;
   // Players who stop sending heartbeats (phone off, no internet) drop off "Online now" without any new data: recheck every 20 s.
-  setInterval(() => { if (!document.hidden && players.length && !document.activeElement?.closest?.('#rows')) render(); }, 20000);
+  // Refresh "Last seen" times and "Online now" every 20 s (always, even after opening a player's details).
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && players.length) render(); });
+  setInterval(() => { if (!document.hidden && players.length && !$('det').open) render(); }, 20000);
   A.onAuthStateChanged(auth, async u => {
     if (!u) { if (unsub) { unsub(); unsub = null; } show('app', false); show('login'); $('who').innerHTML = ''; return; }
     $('who').innerHTML = `<span>${esc(u.email)}</span> <button class="btn small" id="out">Sign out</button>`;
