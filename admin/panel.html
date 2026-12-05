@@ -215,6 +215,7 @@ const VIEWS = {
 };
 // Numbers that a real player would not normally have. A flag is only a hint: open the player and decide.
 function susWhy(p) {
+  if (p.guest) return [];
   const r = [], has = k => p.achList.includes(k);
   if (p.best >= 50 && !has('h_b50')) r.push('best is ' + p.best + ' but no "Builder" trophy (50 boxes)');
   if (p.best >= 100 && !has('h_b100')) r.push('best is ' + p.best + ' but no "Sky High" trophy (100 boxes)');
@@ -339,7 +340,7 @@ function render() {
   const avg = n ? players.reduce((a, p) => a + p.best, 0) / n : 0;
   const dia = players.reduce((a, p) => a + p.dia, 0);
   $('tiles').innerHTML = [
-    ['Players', n, 'signed in with Google', 'all'],
+    ['Players', n, players.filter(p => p.guest).length + ' guests', 'all'],
     ['🟢 Online now', online, online ? players.filter(isOn).map(p => esc(p.name)).join(', ') : 'nobody right now', 'online'],
     ['Active · 7 days', active, n ? Math.round(active / n * 100) + '% of players' : '—', 'active'],
     ['Highest tower', top + ' 📦', 'boxes stacked', 'top'],
@@ -369,7 +370,7 @@ function render() {
     <td title="${esc(fullDate(p.lastSeen))}">${isOn(p) ? '<span class="on">Online now</span>' : ago(p.lastSeen)}</td>
     <td><button class="btn small warn" data-del="${esc(p.id)}" title="Delete this player's cloud save">Delete</button></td></tr>`).join('')
     || '<tr><td colspan="11">No matching players.</td></tr>';
-  $('count').textContent = `Showing ${list.length} of ${n} players. Only players who signed in with Google appear here; guests save on their phone only. 🟢 Live: updated ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}.`;
+  $('count').textContent = `Showing ${list.length} of ${n} players. Guests (👤) appear once they open the version with live tracking. 🟢 Live: updated ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}.`;
   document.querySelectorAll('th[data-k]').forEach(th => { th.classList.toggle('sorted', th.dataset.k === sortK); th.classList.toggle('asc', th.dataset.k === sortK && asc); });
   fixPhotos();
 }
@@ -422,12 +423,16 @@ if (new URLSearchParams(location.search).has('demo')) {
   }
   const auth = A.getAuth(app), db = F.getFirestore(app);
   cfgSaveFn = c => F.setDoc(F.doc(db, 'config', 'game'), { ...c, updated: F.serverTimestamp() });
-  deleteFn = async id => { await F.deleteDoc(F.doc(db, 'users', id)); await F.deleteDoc(F.doc(db, 'scores', id)).catch(() => {}); };
+  deleteFn = async id => {
+    if (id.startsWith('i_')) { await F.deleteDoc(F.doc(db, 'installs', id.slice(2))); return; }
+    await F.deleteDoc(F.doc(db, 'users', id)); await F.deleteDoc(F.doc(db, 'scores', id)).catch(() => {});
+    for (const d of inst) if (d.data().uid === id) await F.deleteDoc(d.ref).catch(() => {});
+  };
   // Reset everyone: 1) a new reset id tells every phone to clear its progress, 2) all cloud saves and leaderboard cards are deleted.
   resetAllFn = async () => {
     await F.setDoc(F.doc(db, 'config', 'reset'), { id: Date.now().toString(36), at: F.serverTimestamp() });
     let n = 0;
-    for (const col of ['scores', 'users']) {
+    for (const col of ['scores', 'users', 'installs']) {
       const snap = await F.getDocs(F.collection(db, col));
       for (let i = 0; i < snap.docs.length; i += 400) {
         const b = F.writeBatch(db); snap.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit();
@@ -437,12 +442,33 @@ if (new URLSearchParams(location.search).has('demo')) {
     return n;
   };
   // Players: a live list. Firestore sends only the players that changed (for example a heartbeat), so it is instant and cheap.
-  let unsub = null;
+  let unsub = null, unsub2 = null, userP = [], inst = [];
+  // One row per signed-in player, plus one per guest. Each phone also reports itself (installs), which gives exact Online / Last seen for guests too.
+  function merge() {
+    const byUid = {}, rows = userP.map(p => (byUid[p.id] = p));
+    const guests = [];
+    inst.forEach(d => {
+      const x = d.data(), t = x.lastSeen?.toDate ? x.lastSeen.toDate() : null, p = x.uid ? byUid[x.uid] : null;
+      if (p) {
+        if (t && (!p.seen || t > p.seen)) { p.seen = t; p.away = x.away === true; withSeen(p); }
+        if (!p.device && typeof x.device === 'string') p.device = x.device.slice(0, 80);
+      } else {
+        const best = Math.max(0, Number(x.best) | 0);
+        guests.push(withSeen({ id: 'i_' + d.id, name: (x.name || 'Guest') + '', av: '👤', email: x.email || '', gname: '', photo: '', best, level: Math.floor(best / 25) + 1,
+          country: (x.country || '').toUpperCase(), dia: 0, seen: t, away: x.away === true, device: typeof x.device === 'string' ? x.device.slice(0, 80) : '',
+          unl: 0, ach: 0, last: null, unlList: [], achList: [], lastSeen: null, guest: true }));
+      }
+    });
+    players = [...rows, ...guests]; show('note', false); render();
+  }
   function listen() {
-    if (unsub) unsub();
+    if (unsub) unsub(); if (unsub2) unsub2();
     unsub = F.onSnapshot(F.collection(db, 'users'),
-      snap => { players = snap.docs.map(d => parse(d.id, d.data())); show('note', false); render(); },
+      snap => { userP = snap.docs.map(d => parse(d.id, d.data())); merge(); },
       err => note('Could not read players: ' + err.message + ' (check that the new firestore.rules are published).', true));
+    unsub2 = F.onSnapshot(F.collection(db, 'installs'),
+      snap => { inst = snap.docs; merge(); },
+      err => note('Could not read guests: ' + err.message + ' (publish the new firestore.rules).', true));
   }
   // Settings are loaded once (and with Refresh), never in the background, so nothing you are typing gets replaced.
   function loadSettings() {
@@ -456,7 +482,7 @@ if (new URLSearchParams(location.search).has('demo')) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden && players.length) render(); });
   setInterval(() => { if (!document.hidden && players.length && !$('det').open) render(); }, 20000);
   A.onAuthStateChanged(auth, async u => {
-    if (!u) { if (unsub) { unsub(); unsub = null; } show('app', false); show('login'); $('who').innerHTML = ''; return; }
+    if (!u) { if (unsub) { unsub(); unsub = null; } if (unsub2) { unsub2(); unsub2 = null; } show('app', false); show('login'); $('who').innerHTML = ''; return; }
     $('who').innerHTML = `<span>${esc(u.email)}</span> <button class="btn small" id="out">Sign out</button>`;
     $('out').onclick = () => A.signOut(auth);
     if ((u.email || '').toLowerCase() !== ADMIN_EMAIL) { show('app', false); show('login'); $('loginErr').textContent = 'This account is not the admin.'; show('loginErr'); return; }
