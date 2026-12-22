@@ -125,7 +125,7 @@
             <th data-k="name">Player</th><th data-k="email">Google account</th><th data-k="country">Country</th><th data-k="device">Phone</th>
             <th class="r" data-k="best">Best boxes</th><th class="r" data-k="level">Level</th>
             <th class="r" data-k="dia">💎</th><th class="r" data-k="unl">Unlocks</th>
-            <th class="r" data-k="ach">Trophies</th><th data-k="lastSeen">Last seen</th><th></th>
+            <th class="r" data-k="ach">Trophies</th><th class="r" data-k="play">Play time</th><th data-k="lastSeen">Last seen</th><th></th>
           </tr></thead>
           <tbody id="rows"></tbody>
         </table></div>
@@ -211,6 +211,7 @@ const VIEWS = {
   top:    { label: 'Highest towers first',   sort: 'best' },
   avg:    { label: 'Best boxes, high to low', sort: 'best' },
   dia:    { label: 'Most diamonds first',    sort: 'dia' },
+  play:   { label: 'Most play time first',   sort: 'play' },
   sus:    { label: '⚠️ Numbers to check',      sort: 'best', keep: p => susWhy(p).length > 0 }
 };
 // Numbers that a real player would not normally have. A flag is only a hint: open the player and decide.
@@ -288,7 +289,7 @@ function openDet(id) {
   $('detS').innerHTML = isOn(p) ? '<span class="on">Online now</span>' : 'Last seen ' + esc(ago(p.lastSeen));
   const rows = [
     ['Google name', p.gname || '—'], ['Google account', p.email || '—'], ['Country', countryLabel(p.country)], ['Phone', p.device || '—'],
-    ['Best', p.best + ' boxes (Level ' + p.level + ')'], ['Diamonds', p.dia + ' 💎'],
+    ['Best', p.best + ' boxes (Level ' + p.level + ')'], ['Diamonds', p.dia + ' 💎'], ['Play time', p.play ? playTime(p.play) : 'Not counted yet (needs version 3.24)'],
     ['Unlocked', p.unlList.length ? p.unlList.map(k => UNLOCK[k] || k).join(', ') : 'Nothing yet'],
     ['Trophies', p.achList.length ? p.ach + '/11: ' + p.achList.map(k => TROPHY[k] || k).join(', ') : '0/11'],
     ['⚠️ Check', susWhy(p).length ? susWhy(p).join('; ') + '. If it looks like cheating, delete this player.' : 'Looks normal'],
@@ -332,6 +333,8 @@ const ago = dt => {
   return dt.toLocaleDateString();
 };
 
+// Seconds -> "12h 05m" (or "8m" under an hour).
+function playTime(sec) { sec = Math.max(0, Math.floor(sec || 0)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? h.toLocaleString('en-IN') + 'h ' + String(m).padStart(2, '0') + 'm' : m + 'm'; }
 function render() {
   const n = players.length, week = Date.now() - 7 * 864e5;
   const active = players.filter(p => p.last && p.last >= week).length;
@@ -339,12 +342,14 @@ function render() {
   const top = players.reduce((a, p) => p.best > a ? p.best : a, 0);
   const avg = n ? players.reduce((a, p) => a + p.best, 0) / n : 0;
   const dia = players.reduce((a, p) => a + p.dia, 0);
+  const playAll = players.reduce((a, p) => a + (p.play || 0), 0), playing = players.filter(p => p.play > 0).length;
   $('tiles').innerHTML = [
     ['Players', n, players.filter(p => p.guest).length + ' guests', 'all'],
     ['🟢 Online now', online, online ? players.filter(isOn).map(p => esc(p.name)).join(', ') : 'nobody right now', 'online'],
     ['Active · 7 days', active, n ? Math.round(active / n * 100) + '% of players' : '—', 'active'],
     ['Highest tower', top + ' 📦', 'boxes stacked', 'top'],
     ['Average best', Math.round(avg) + ' 📦', 'boxes per player', 'avg'],
+    ['⏱ Total play time', playTime(playAll), playing ? 'by ' + playing + ' players · avg ' + playTime(playAll / playing) : 'counted from version 3.24', 'play'],
     ['Diamonds held', dia, 'across all players', 'dia'],
     ['⚠️ To check', players.filter(p => susWhy(p).length).length, 'numbers look unusual', 'sus']
   ].map(([k, v, s, id]) => `<button class="tile${view === id ? ' sel' : ''}" data-view="${id}" title="Show these players"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></button>`).join('');
@@ -366,10 +371,10 @@ function render() {
     <td>${esc(countryLabel(p.country))}</td>
     <td class="mail">${esc(p.device || '—')}</td>
     <td class="r num">${p.best} 📦</td><td class="r"><span class="pill">Lv ${p.level}</span></td>
-    <td class="r num">${p.dia}</td><td class="r num">${p.unl}/5</td><td class="r num">${p.ach}/11</td>
+    <td class="r num">${p.dia}</td><td class="r num">${p.unl}/5</td><td class="r num">${p.ach}/11</td><td class="r num">${p.play ? playTime(p.play) : '—'}</td>
     <td title="${esc(fullDate(p.lastSeen))}">${isOn(p) ? '<span class="on">Online now</span>' : ago(p.lastSeen)}</td>
     <td><button class="btn small warn" data-del="${esc(p.id)}" title="Delete this player's cloud save">Delete</button></td></tr>`).join('')
-    || '<tr><td colspan="11">No matching players.</td></tr>';
+    || '<tr><td colspan="12">No matching players.</td></tr>';
   $('count').textContent = `Showing ${list.length} of ${n} players. Guests (👤) appear once they open the version with live tracking. 🟢 Live: updated ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}.`;
   document.querySelectorAll('th[data-k]').forEach(th => { th.classList.toggle('sorted', th.dataset.k === sortK); th.classList.toggle('asc', th.dataset.k === sortK && asc); });
   fixPhotos();
@@ -392,9 +397,9 @@ $('rows').addEventListener('click', async e => {
   catch (err) { note('Could not delete: ' + err.message, true); }
 });
 $('csv').addEventListener('click', () => {
-  const head = ['Player','Google account','Country','Phone','Best (boxes)','Level','Diamonds','Unlocks','Trophies','Last seen','Last save'];
+  const head = ['Player','Google account','Country','Phone','Best (boxes)','Level','Diamonds','Unlocks','Trophies','Play time','Play (minutes)','Last seen','Last save'];
   const cell = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const lines = [head, ...players.map(p => [p.name, p.email, p.country ? regionName(p.country) : '', p.device, p.best, p.level, p.dia, p.unl, p.ach, p.lastSeen ? p.lastSeen.toISOString() : '', p.last ? p.last.toISOString() : ''])].map(r => r.map(cell).join(','));
+  const lines = [head, ...players.map(p => [p.name, p.email, p.country ? regionName(p.country) : '', p.device, p.best, p.level, p.dia, p.unl, p.ach, playTime(p.play), Math.floor((p.play || 0) / 60), p.lastSeen ? p.lastSeen.toISOString() : '', p.last ? p.last.toISOString() : ''])].map(r => r.map(cell).join(','));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], {type:'text/csv'}));
   a.download = 'rope-tower-players.csv'; a.click();
 });
@@ -445,17 +450,19 @@ if (new URLSearchParams(location.search).has('demo')) {
   let unsub = null, unsub2 = null, userP = [], inst = [];
   // One row per signed-in player, plus one per guest. Each phone also reports itself (installs), which gives exact Online / Last seen for guests too.
   function merge() {
-    const byUid = {}, rows = userP.map(p => (byUid[p.id] = p));
+    const byUid = {}, rows = userP.map(p => { p.play = 0; return (byUid[p.id] = p); });
     const guests = [];
     inst.forEach(d => {
       const x = d.data(), t = x.lastSeen?.toDate ? x.lastSeen.toDate() : null, p = x.uid ? byUid[x.uid] : null;
+      const play = Math.max(0, Number(x.play) | 0);   // seconds played on that phone
       if (p) {
+        p.play = (p.play || 0) + play;
         if (t && (!p.seen || t > p.seen)) { p.seen = t; p.away = x.away === true; withSeen(p); }
         if (!p.device && typeof x.device === 'string') p.device = x.device.slice(0, 80);
       } else {
         const best = Math.max(0, Number(x.best) | 0);
         guests.push(withSeen({ id: 'i_' + d.id, name: (x.name || 'Guest') + '', av: '👤', email: x.email || '', gname: '', photo: '', best, level: Math.floor(best / 25) + 1,
-          country: (x.country || '').toUpperCase(), dia: 0, seen: t, away: x.away === true, device: typeof x.device === 'string' ? x.device.slice(0, 80) : '',
+          country: (x.country || '').toUpperCase(), dia: 0, play, seen: t, away: x.away === true, device: typeof x.device === 'string' ? x.device.slice(0, 80) : '',
           unl: 0, ach: 0, last: null, unlList: [], achList: [], lastSeen: null, guest: true }));
       }
     });
